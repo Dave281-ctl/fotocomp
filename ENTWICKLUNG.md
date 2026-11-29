@@ -153,6 +153,27 @@ Handys, ohne dass die Freunde auf der Plattform etwas merken.
 
 Die stabile Plattform bekommt Beta-Versionen **nie** – sie kennt nur stabile Releases.
 
+### Mit Beispieldaten testen
+
+Auf der Beta-Instanz gibt es unter **Admin → Einstellungen → Beispieldaten** einen Knopf, der
+die Beta mit einer Plattform füllt, die seit vier Monaten läuft: 12 Personen, 5 Themen
+(beendet, laufend, bald), rund 700 Fotos mit Bewertungen, Wochenfotos, Feedback,
+Feedback-Runden und Chats. Der heutige Tag passt zur Uhrzeit (tagsüber Upload, abends
+Bewertung).
+
+- **«Mich in die laufenden Beispielthemen eintragen»** – dann siehst du auf Heute sofort
+  Aufgaben, Neuigkeiten und Chats.
+- **Als Beispielperson ansehen** – Fotocomp aus der Sicht von z.B. Sofia testen. Oben
+  erscheint ein grünes Band mit «Zurück zu mir».
+- **Entfernen** löscht alle Beispieldaten samt Dateien; eigene Test-Daten bleiben.
+- Die Bilder kommen beim ersten Laden von [Lorem Picsum](https://picsum.photos) (Unsplash,
+  frei nutzbar) und bleiben im Ordner `photos/beispiel-cache` (~180 MB). Ohne Internet gibt
+  es farbige Platzhalter.
+- An Beispielpersonen gehen nie Mails (Adressen auf `@beispiel.invalid`).
+- Auf der stabilen Plattform gibt es die Funktion nicht – auch nicht über einen direkten Aufruf.
+
+Inhalte anpassen (Namen, Themen, Feedback- und Chat-Texte): `src/lib/server/demo/content.ts`.
+
 ## 7. Stabile Version veröffentlichen
 
 Wenn die Beta gut ist: _«Veröffentliche v0.9.0 als stabile Version.»_

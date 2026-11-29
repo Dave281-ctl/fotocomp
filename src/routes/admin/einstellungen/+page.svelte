@@ -7,6 +7,7 @@
 		adminRetention,
 		retentionLabel
 	} from '#lib/chat-rules.ts';
+	import DemoData from '#lib/components/DemoData.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -133,6 +134,10 @@
 			{#if form?.saved === 'chat'}<span class="muted small">Gespeichert</span>{/if}
 		</div>
 	</form>
+
+	{#if data.demo}
+		<DemoData summary={data.demo.summary} status={data.demo.status} />
+	{/if}
 
 	<section id="updates" class="stack" style="--gap: 20px">
 		<h2 class="legend">Updates</h2>

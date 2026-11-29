@@ -1,6 +1,7 @@
 import { redirect } from '@sveltejs/kit';
 import { unreadTotal } from '#lib/server/chat.ts';
 import { config } from '#lib/server/config.ts';
+import { BACK_COOKIE } from '#lib/server/demo/view-as.ts';
 import { openTaskCount } from '#lib/server/theme-status.ts';
 import { now } from '#lib/server/time.ts';
 import { vapidPublicKey } from '#lib/server/push.ts';
@@ -16,7 +17,7 @@ async function themesHref(userId: number) {
 /** Seiten, die auch vor Abschluss der Einführung erreichbar sind. */
 const BEFORE_ONBOARDING = ['/willkommen', '/abmelden'];
 
-export const load: LayoutServerLoad = async ({ locals, url, depends }) => {
+export const load: LayoutServerLoad = async ({ locals, url, depends, cookies }) => {
 	// Nach dem Bewerten u.ä. lässt sich der Zähler gezielt neu laden: invalidate('app:todos')
 	depends('app:todos');
 	const user = locals.user;
@@ -29,6 +30,8 @@ export const load: LayoutServerLoad = async ({ locals, url, depends }) => {
 		theme: locals.theme,
 		version: config.version,
 		channel: config.channel,
+		// «Als Beispielperson ansehen» (Beta): Name für das Band mit «Zurück zu mir»
+		viewingAs: user?.isDemo && cookies.get(BACK_COOKIE) ? user.name : null,
 		pushKey: user ? await vapidPublicKey() : null,
 		chatUnread: user ? await unreadTotal(user) : 0,
 		// Offene Aufgaben (Hochladen, Bewerten …) für den Zähler bei «Heute»

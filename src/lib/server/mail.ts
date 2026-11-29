@@ -90,7 +90,11 @@ ${footer ? `<p style="margin:24px 0 0;font-size:13px;line-height:1.5;color:#8a84
 	return { html, text };
 }
 
+/** Beispielpersonen (Beta) haben diese Domain – an sie geht nie eine Mail. */
+export const DEMO_MAIL_DOMAIN = '@beispiel.invalid';
+
 export async function sendMail(to: string, content: MailContent) {
+	if (to.endsWith(DEMO_MAIL_DOMAIN)) return;
 	const { html, text } = render(content);
 	try {
 		await getTransport().sendMail({

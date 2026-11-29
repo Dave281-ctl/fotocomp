@@ -10,6 +10,16 @@
 
 	let { data, children }: LayoutProps = $props();
 
+	/** «Als Beispielperson ansehen» beenden. */
+	async function backToMe() {
+		await fetch('/api/beispiel', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ action: 'zurueck' })
+		});
+		location.href = '/admin/einstellungen#beispieldaten';
+	}
+
 	// Echtzeit für den Chat und den Zähler im Menü
 	onMount(() => {
 		if (data.user) startLive(data.chatUnread);
@@ -24,6 +34,13 @@
 {#if data.channel === 'beta'}
 	<div class="beta-band" role="note">
 		<strong>BETA</strong> · {data.version} · Testumgebung – nicht die echte Plattform
+	</div>
+{/if}
+
+{#if data.viewingAs}
+	<div class="view-as" role="note">
+		<span>Du siehst Fotocomp als <strong>{data.viewingAs}</strong> (Beispiel)</span>
+		<button onclick={backToMe}>Zurück zu mir</button>
 	</div>
 {/if}
 
@@ -47,6 +64,32 @@
 </main>
 
 <style>
+	.view-as {
+		position: sticky;
+		top: 0;
+		z-index: 25;
+		display: flex;
+		justify-content: center;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 4px 12px;
+		padding: 6px var(--gutter);
+		background: var(--ok);
+		color: #fff;
+		font-size: 13px;
+	}
+
+	.view-as button {
+		padding: 3px 12px;
+		border: 1px solid rgb(255 255 255 / 0.7);
+		border-radius: 999px;
+		background: none;
+		color: inherit;
+		font: inherit;
+		font-weight: 600;
+		cursor: pointer;
+	}
+
 	.beta-band {
 		padding: 4px var(--gutter);
 		background: repeating-linear-gradient(
