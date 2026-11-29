@@ -3,7 +3,7 @@
 # Läuft neben der stabilen Plattform auf demselben NAS, mit eigener Datenbank,
 # eigenen Fotos, eigenem Port und eigener Adresse (z.B. beta.fotocomp.example.com).
 # Sie bekommt Vorabversionen (z.B. v0.9.0-beta.1) über das Image «:beta» und
-# zeigt oben ein gestreiftes «BETA»-Band.
+# zeigt ihre Versionsnummer unten auf jeder Seite farbig hinterlegt.
 #
 # Einrichtung: siehe ENTWICKLUNG.md → «Beta-Instanz auf dem NAS».
 # Diese Datei muss nicht angepasst werden; die Werte stehen in der .env im
@@ -22,7 +22,7 @@ services:
     ports:
       - '${APP_PORT:-3026}:3000' # links der Port auf dem NAS (anders als die stabile Instanz!)
     environment:
-      APP_CHANNEL: beta # Vorabversionen installieren, BETA-Band zeigen
+      APP_CHANNEL: beta # Vorabversionen installieren, Version hinterlegt zeigen
       ORIGIN: ${ORIGIN}
       DB_USER: ${DB_USERNAME}
       DB_PASSWORD: ${DB_PASSWORD}

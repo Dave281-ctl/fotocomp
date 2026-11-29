@@ -118,7 +118,7 @@ Bietet an, diese Schritte zu übernehmen, und erkläre jeweils kurz, was passier
 ## Beta testen und veröffentlichen
 
 Es gibt zwei Instanzen auf dem NAS: die **stabile** Plattform (alle Freunde, Image `:latest`)
-und die **Beta-Instanz** (zum Testen, Image `:beta`, gestreiftes «BETA»-Band).
+und die **Beta-Instanz** (zum Testen, Image `:beta`, farbig hinterlegte Versionsnummer unten).
 
 - **Beta-Version** (aus dem aktuellen `main`, nichts muss erhöht werden):
   ```bash

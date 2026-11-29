@@ -22,6 +22,16 @@
 	let { data, form }: PageProps = $props();
 	const p = $derived(data.profile);
 
+	/** «Als Beispielperson ansehen» beenden: zurück zum eigenen Konto. */
+	async function backToMe() {
+		await fetch('/api/beispiel', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ action: 'zurueck' })
+		});
+		location.href = '/admin/einstellungen#beispieldaten';
+	}
+
 	// Auf dem Handy im Browser: Hinweis, Fotocomp als App zu installieren
 	let showInstall = $state(false);
 	onMount(() => (showInstall = platform() !== 'other' && !isStandalone()));
@@ -30,6 +40,14 @@
 <svelte:head><title>Profil · Fotocomp</title></svelte:head>
 
 <div class="page narrow stack" style="--gap: 40px">
+	<!-- «Als Beispielperson ansehen» (Beta): hier geht es zurück zum eigenen Konto -->
+	{#if data.viewingAs}
+		<section class="card as-other">
+			<span>Du siehst Fotocomp als <strong>{data.viewingAs.name}</strong> (Beispielperson).</span>
+			<button class="btn small" onclick={backToMe}>Zurück zu mir</button>
+		</section>
+	{/if}
+
 	<div class="stack" style="--gap: 6px">
 		<p class="eyebrow">Profil</p>
 		<h1>{p.name}</h1>
@@ -143,6 +161,16 @@
 </div>
 
 <style>
+	.as-other {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px 16px;
+		border: 1px solid color-mix(in srgb, var(--ok) 60%, transparent);
+		background: color-mix(in srgb, var(--ok) 12%, var(--surface));
+	}
+
 	.install p {
 		margin: 0;
 	}

@@ -147,7 +147,8 @@ Handys, ohne dass die Freunde auf der Plattform etwas merken.
    Claude fragt nach und erstellt ein **Pre-release**, z.B. `v0.9.0-beta.1`.
 2. GitHub baut das Image (2–5 Minuten). Die Beta-Instanz holt es sich selbst – sofort über
    Admin → Einstellungen → Updates → «Jetzt nach Updates suchen» und «Jetzt aktualisieren».
-3. Testen auf der Beta-Adresse. Die Beta-Instanz zeigt oben ein gestreiftes **«BETA»-Band**.
+3. Testen auf der Beta-Adresse. Erkennbar ist die Beta-Instanz an der **farbig hinterlegten
+   Versionsnummer** unten auf jeder Seite.
 4. Fehler gefunden? Wie gewohnt in einem `fix/…`-Branch beheben, zusammenführen, nächste
    Beta (`v0.9.0-beta.2`).
 
@@ -163,8 +164,9 @@ Bewertung).
 
 - **«Mich in die laufenden Beispielthemen eintragen»** – dann siehst du auf Heute sofort
   Aufgaben, Neuigkeiten und Chats.
-- **Als Beispielperson ansehen** – Fotocomp aus der Sicht von z.B. Sofia testen. Oben
-  erscheint ein grünes Band mit «Zurück zu mir».
+- **Als Beispielperson ansehen** – Fotocomp aus der Sicht von z.B. Sofia testen. Dabei
+  ist der Menüpunkt «Profil» grün hinterlegt und zeigt Initialen und Vornamen der Person;
+  «Zurück zu mir» steht im Profil.
 - **Entfernen** löscht alle Beispieldaten samt Dateien; eigene Test-Daten bleiben.
 - Die Bilder kommen beim ersten Laden von [Lorem Picsum](https://picsum.photos) (Unsplash,
   frei nutzbar) und bleiben im Ordner `photos/beispiel-cache` (~180 MB). Ohne Internet gibt

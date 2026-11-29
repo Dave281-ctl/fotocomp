@@ -10,16 +10,6 @@
 
 	let { data, children }: LayoutProps = $props();
 
-	/** «Als Beispielperson ansehen» beenden. */
-	async function backToMe() {
-		await fetch('/api/beispiel', {
-			method: 'POST',
-			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ action: 'zurueck' })
-		});
-		location.href = '/admin/einstellungen#beispieldaten';
-	}
-
 	// Echtzeit für den Chat und den Zähler im Menü
 	onMount(() => {
 		if (data.user) startLive(data.chatUnread);
@@ -30,26 +20,13 @@
 	<title>Fotocomp</title>
 </svelte:head>
 
-<!-- Beta-Instanz: unübersehbar, damit niemand sie mit der echten Plattform verwechselt -->
-{#if data.channel === 'beta'}
-	<div class="beta-band" role="note">
-		<strong>BETA</strong> · {data.version} · Testumgebung – nicht die echte Plattform
-	</div>
-{/if}
-
-{#if data.viewingAs}
-	<div class="view-as" role="note">
-		<span>Du siehst Fotocomp als <strong>{data.viewingAs}</strong> (Beispiel)</span>
-		<button onclick={backToMe}>Zurück zu mir</button>
-	</div>
-{/if}
-
 {#if data.user}
 	<Nav
 		user={data.user}
 		theme={data.theme}
 		themesHref={data.themesHref}
 		openTasks={data.openTasks}
+		viewingAs={data.viewingAs}
 	/>
 	<PullToRefresh />
 	{#if data.pushKey}<PushPrompt pushKey={data.pushKey} />{/if}
@@ -57,54 +34,23 @@
 
 <main class:with-nav={data.user}>
 	{@render children()}
-	<!-- Dezent: die Version, ein Klick führt zum Projekt auf GitHub -->
+	<!-- Dezent: die Version, ein Klick führt zum Projekt auf GitHub. Auf der Beta hinterlegt. -->
 	<footer class="version">
-		<a href={data.repoUrl} target="_blank" rel="noopener">Fotocomp {data.version}</a>
+		<a
+			href={data.repoUrl}
+			target="_blank"
+			rel="noopener"
+			class:beta={data.channel === 'beta'}
+			title={data.channel === 'beta' ? 'Beta-Instanz zum Testen' : undefined}
+		>
+			Fotocomp {data.version}{data.channel === 'beta' && !data.version.includes('beta')
+				? ' · Beta'
+				: ''}
+		</a>
 	</footer>
 </main>
 
 <style>
-	.view-as {
-		position: sticky;
-		top: 0;
-		z-index: 25;
-		display: flex;
-		justify-content: center;
-		align-items: center;
-		flex-wrap: wrap;
-		gap: 4px 12px;
-		padding: 6px var(--gutter);
-		background: var(--ok);
-		color: #fff;
-		font-size: 13px;
-	}
-
-	.view-as button {
-		padding: 3px 12px;
-		border: 1px solid rgb(255 255 255 / 0.7);
-		border-radius: 999px;
-		background: none;
-		color: inherit;
-		font: inherit;
-		font-weight: 600;
-		cursor: pointer;
-	}
-
-	.beta-band {
-		padding: 4px var(--gutter);
-		background: repeating-linear-gradient(
-			-45deg,
-			var(--accent),
-			var(--accent) 10px,
-			color-mix(in srgb, var(--accent) 85%, #000) 10px,
-			color-mix(in srgb, var(--accent) 85%, #000) 20px
-		);
-		color: var(--accent-text);
-		font-size: 12px;
-		text-align: center;
-		letter-spacing: 0.02em;
-	}
-
 	.version {
 		padding: 48px 0 20px;
 		text-align: center;
@@ -119,6 +65,16 @@
 	}
 
 	.version a:hover {
+		opacity: 1;
+	}
+
+	/* Beta-Instanz: Version auffällig hinterlegt – gleiche Grösse, kein zusätzlicher Platz */
+	.version a.beta {
+		padding: 1px 8px;
+		border-radius: 999px;
+		background: var(--accent);
+		color: var(--accent-text);
+		font-weight: 600;
 		opacity: 1;
 	}
 

@@ -31,7 +31,7 @@ export const load: LayoutServerLoad = async ({ locals, url, depends, cookies }) 
 		version: config.version,
 		channel: config.channel,
 		// «Als Beispielperson ansehen» (Beta): Name für das Band mit «Zurück zu mir»
-		viewingAs: user?.isDemo && cookies.get(BACK_COOKIE) ? user.name : null,
+		viewingAs: user?.isDemo && cookies.get(BACK_COOKIE) ? { id: user.id, name: user.name } : null,
 		pushKey: user ? await vapidPublicKey() : null,
 		chatUnread: user ? await unreadTotal(user) : 0,
 		// Offene Aufgaben (Hochladen, Bewerten …) für den Zähler bei «Heute»

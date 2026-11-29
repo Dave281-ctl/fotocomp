@@ -83,6 +83,11 @@
 		lässt sich wieder entfernen – echte Daten bleiben unberührt. Mails gehen an Beispielpersonen
 		nie.
 	</p>
+	<p class="notice small">
+		Echte Personen können mitmachen: Beispielthemen beitreten, Beispielfotos bewerten, mit
+		Beispielpersonen chatten. Was sie <strong>in Beispielthemen</strong> hochladen, bewerten oder schreiben,
+		wird beim Entfernen aber mit gelöscht. Ihre eigenen Themen bleiben unberührt.
+	</p>
 
 	{#if status.running}
 		<div class="progress" role="progressbar" aria-valuenow={Math.round(status.progress * 100)}>
