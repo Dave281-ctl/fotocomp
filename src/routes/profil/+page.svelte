@@ -11,6 +11,7 @@
 		Shield,
 		Smartphone,
 		SunMoon,
+		Undo2,
 		UserPlus
 	} from '@lucide/svelte';
 	import InstallGuide from '#lib/components/InstallGuide.svelte';
@@ -113,6 +114,13 @@
 
 	<!-- Einstellungen als Liste: jede Zeile ist als Ganzes klickbar -->
 	<div class="list">
+		{#if data.viewingAs}
+			<button class="item back" onclick={backToMe}>
+				<Undo2 size={18} />
+				<span>Zurück zu meinem Konto</span>
+				<ChevronRight size={18} class="chevron" />
+			</button>
+		{/if}
 		<a class="item" href="/person/{data.profile.id}">
 			<Images size={18} />
 			<span>Meine Seite</span>
@@ -150,13 +158,16 @@
 			<span>Darstellung</span>
 			<ThemeToggle theme={data.theme} />
 		</div>
-		<form method="POST" action="/abmelden">
-			<button class="item logout">
-				<LogOut size={18} />
-				<span>Abmelden</span>
-				<ChevronRight size={18} class="chevron" />
-			</button>
-		</form>
+		<!-- Als Beispielperson: Abmelden würde auch das eigene Konto abmelden -->
+		{#if !data.viewingAs}
+			<form method="POST" action="/abmelden">
+				<button class="item logout">
+					<LogOut size={18} />
+					<span>Abmelden</span>
+					<ChevronRight size={18} class="chevron" />
+				</button>
+			</form>
+		{/if}
 	</div>
 </div>
 
@@ -217,5 +228,10 @@
 
 	.logout {
 		color: var(--danger);
+	}
+
+	.back {
+		color: var(--ok);
+		font-weight: 600;
 	}
 </style>
