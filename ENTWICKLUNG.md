@@ -33,7 +33,8 @@ fix/sterne-handy ─────┘                                        v0.9.
 - **`main`** ist der gemeinsame Stand. Niemand ändert ihn direkt.
 - Jede Person arbeitet in einem eigenen **Branch** (eine Kopie zum Ausprobieren).
 - Fertiges kommt per **Pull Request** in `main` – die andere Person schaut kurz drüber.
-- Aus `main` entsteht zuerst eine **Beta-Version**. Sie läuft nur auf der Beta-Instanz.
+- Aus `main` (oder zum Vorab-Testen direkt aus einem Branch) entsteht zuerst eine
+  **Beta-Version**. Sie läuft nur auf der Beta-Instanz.
 - Ist die Beta gut, wird daraus eine **stabile Version** für alle.
 
 Begriffe:
@@ -150,6 +151,20 @@ Handys, ohne dass die Freunde auf der Plattform etwas merken.
 3. Testen auf der Beta-Adresse. Die Beta-Instanz zeigt oben ein gestreiftes **«BETA»-Band**.
 4. Fehler gefunden? Wie gewohnt in einem `fix/…`-Branch beheben, zusammenführen, nächste
    Beta (`v0.9.0-beta.2`).
+
+**Beta direkt aus einem Branch**: Eine Funktion lässt sich auch testen, **bevor** sie in
+`main` ist – _«Erstelle eine Beta-Version aus meinem Branch.»_ Das ist praktisch, wenn man
+sie zuerst auf echten Handys ausprobieren will, bevor die andere Person den Pull Request
+anschaut.
+
+| Was                                         | Wer entscheidet                                    |
+| ------------------------------------------- | -------------------------------------------------- |
+| Beta veröffentlichen (aus main oder Branch) | jede Person allein                                 |
+| Pull Request in `main` aufnehmen            | beide: eine erstellt ihn, die andere gibt ihn frei |
+| Stabile Version veröffentlichen             | beide                                              |
+
+Die Beta-Instanz hat immer nur **eine** Version – wer eine neue Beta veröffentlicht, ersetzt
+die bisherige. Darum kurz absprechen, wenn beide gerade etwas testen.
 
 Die stabile Plattform bekommt Beta-Versionen **nie** – sie kennt nur stabile Releases.
 
