@@ -161,6 +161,17 @@
 		text-align: center;
 	}
 
+	/* Computer: ohne Symbole – der Zähler steht dann nach dem Wort statt darüber */
+	@media (min-width: 721px) {
+		.icon {
+			order: 1;
+		}
+
+		.count {
+			position: static;
+		}
+	}
+
 	@media (max-width: 720px) {
 		.desktop-only {
 			display: none !important;
