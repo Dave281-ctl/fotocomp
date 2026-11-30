@@ -148,7 +148,8 @@ Handys, ohne dass die Freunde auf der Plattform etwas merken.
    Claude fragt nach und erstellt ein **Pre-release**, z.B. `v0.9.0-beta.1`.
 2. GitHub baut das Image (2–5 Minuten). Die Beta-Instanz holt es sich selbst – sofort über
    Admin → Einstellungen → Updates → «Jetzt nach Updates suchen» und «Jetzt aktualisieren».
-3. Testen auf der Beta-Adresse. Die Beta-Instanz zeigt oben ein gestreiftes **«BETA»-Band**.
+3. Testen auf der Beta-Adresse. Erkennbar ist die Beta-Instanz an der **farbig hinterlegten
+   Versionsnummer** unten auf jeder Seite.
 4. Fehler gefunden? Wie gewohnt in einem `fix/…`-Branch beheben, zusammenführen, nächste
    Beta (`v0.9.0-beta.2`).
 
@@ -167,6 +168,28 @@ Die Beta-Instanz hat immer nur **eine** Version – wer eine neue Beta veröffen
 die bisherige. Darum kurz absprechen, wenn beide gerade etwas testen.
 
 Die stabile Plattform bekommt Beta-Versionen **nie** – sie kennt nur stabile Releases.
+
+### Mit Beispieldaten testen
+
+Auf der Beta-Instanz gibt es unter **Admin → Einstellungen → Beispieldaten** einen Knopf, der
+die Beta mit einer Plattform füllt, die seit vier Monaten läuft: 12 Personen, 5 Themen
+(beendet, laufend, bald), rund 700 Fotos mit Bewertungen, Wochenfotos, Feedback,
+Feedback-Runden und Chats. Der heutige Tag passt zur Uhrzeit (tagsüber Upload, abends
+Bewertung).
+
+- **«Mich in die laufenden Beispielthemen eintragen»** – dann siehst du auf Heute sofort
+  Aufgaben, Neuigkeiten und Chats.
+- **Als Beispielperson ansehen** – Fotocomp aus der Sicht von z.B. Sofia testen. Dabei
+  ist der Menüpunkt «Profil» grün hinterlegt und zeigt Initialen und Vornamen der Person;
+  «Zurück zu mir» steht im Profil.
+- **Entfernen** löscht alle Beispieldaten samt Dateien; eigene Test-Daten bleiben.
+- Die Bilder kommen beim ersten Laden von [Lorem Picsum](https://picsum.photos) (Unsplash,
+  frei nutzbar) und bleiben im Ordner `photos/beispiel-cache` (~180 MB). Ohne Internet gibt
+  es farbige Platzhalter.
+- An Beispielpersonen gehen nie Mails (Adressen auf `@beispiel.invalid`).
+- Auf der stabilen Plattform gibt es die Funktion nicht – auch nicht über einen direkten Aufruf.
+
+Inhalte anpassen (Namen, Themen, Feedback- und Chat-Texte): `src/lib/server/demo/content.ts`.
 
 ## 7. Stabile Version veröffentlichen
 

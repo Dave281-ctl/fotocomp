@@ -20,19 +20,13 @@
 	<title>Fotocomp</title>
 </svelte:head>
 
-<!-- Beta-Instanz: unübersehbar, damit niemand sie mit der echten Plattform verwechselt -->
-{#if data.channel === 'beta'}
-	<div class="beta-band" role="note">
-		<strong>BETA</strong> · {data.version} · Testumgebung – nicht die echte Plattform
-	</div>
-{/if}
-
 {#if data.user}
 	<Nav
 		user={data.user}
 		theme={data.theme}
 		themesHref={data.themesHref}
 		openTasks={data.openTasks}
+		viewingAs={data.viewingAs}
 	/>
 	<PullToRefresh />
 	{#if data.pushKey}<PushPrompt pushKey={data.pushKey} />{/if}
@@ -40,28 +34,23 @@
 
 <main class:with-nav={data.user}>
 	{@render children()}
-	<!-- Dezent: die Version, ein Klick führt zum Projekt auf GitHub -->
+	<!-- Dezent: die Version, ein Klick führt zum Projekt auf GitHub. Auf der Beta hinterlegt. -->
 	<footer class="version">
-		<a href={data.repoUrl} target="_blank" rel="noopener">Fotocomp {data.version}</a>
+		<a
+			href={data.repoUrl}
+			target="_blank"
+			rel="noopener"
+			class:beta={data.channel === 'beta'}
+			title={data.channel === 'beta' ? 'Beta-Instanz zum Testen' : undefined}
+		>
+			Fotocomp {data.version}{data.channel === 'beta' && !data.version.includes('beta')
+				? ' · Beta'
+				: ''}
+		</a>
 	</footer>
 </main>
 
 <style>
-	.beta-band {
-		padding: 4px var(--gutter);
-		background: repeating-linear-gradient(
-			-45deg,
-			var(--accent),
-			var(--accent) 10px,
-			color-mix(in srgb, var(--accent) 85%, #000) 10px,
-			color-mix(in srgb, var(--accent) 85%, #000) 20px
-		);
-		color: var(--accent-text);
-		font-size: 12px;
-		text-align: center;
-		letter-spacing: 0.02em;
-	}
-
 	.version {
 		padding: 48px 0 20px;
 		text-align: center;
@@ -76,6 +65,16 @@
 	}
 
 	.version a:hover {
+		opacity: 1;
+	}
+
+	/* Beta-Instanz: Version auffällig hinterlegt – gleiche Grösse, kein zusätzlicher Platz */
+	.version a.beta {
+		padding: 1px 8px;
+		border-radius: 999px;
+		background: var(--accent);
+		color: var(--accent-text);
+		font-weight: 600;
 		opacity: 1;
 	}
 

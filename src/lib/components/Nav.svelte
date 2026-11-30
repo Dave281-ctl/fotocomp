@@ -2,6 +2,7 @@
 	import { page } from '$app/state';
 	import { House, Images, Layers, MessageCircle, Shield, UserRound } from '@lucide/svelte';
 	import { live } from '#lib/chat-live.svelte.ts';
+	import Avatar from './Avatar.svelte';
 	import ThemeToggle from './ThemeToggle.svelte';
 	import logoMark from './logo-mark.svg?raw';
 
@@ -9,13 +10,16 @@
 		user,
 		theme,
 		themesHref = '/themen',
-		openTasks = 0
+		openTasks = 0,
+		viewingAs = null
 	}: {
 		user: { name: string; role: string };
 		theme: 'dark' | 'light';
 		themesHref?: string;
 		/** Offene Aufgaben (Zähler bei «Heute») */
 		openTasks?: number;
+		/** «Als Beispielperson ansehen»: Profil zeigt diese Person (hinterlegt) */
+		viewingAs?: { id: number; name: string } | null;
 	} = $props();
 
 	/** Zähler pro Menüpunkt: Heute = offene Aufgaben, Chat = ungelesene Nachrichten */
@@ -28,7 +32,11 @@
 		{ href: themesHref, label: 'Themen', icon: Layers, section: '/themen' },
 		{ href: '/chat', label: 'Chat', icon: MessageCircle },
 		{ href: '/galerie', label: 'Galerie', icon: Images },
-		{ href: '/profil', label: 'Profil', icon: UserRound },
+		{
+			href: '/profil',
+			label: viewingAs ? viewingAs.name.split(' ')[0] : 'Profil',
+			icon: UserRound
+		},
 		// Auf dem Handy liegt «Admin» im Profil (sonst wird die Leiste zu eng)
 		...(user.role === 'admin'
 			? [{ href: '/admin', label: 'Admin', icon: Shield, desktopOnly: true }]
@@ -53,9 +61,17 @@
 				href={item.href}
 				class:active={activeItem(item)}
 				class:desktop-only={'desktopOnly' in item}
+				class:as-other={item.href === '/profil' && !!viewingAs}
+				title={item.href === '/profil' && viewingAs
+					? `Du siehst Fotocomp als ${viewingAs.name} (Beispiel)`
+					: undefined}
 			>
 				<span class="icon">
-					<item.icon size={20} strokeWidth={1.6} />
+					{#if item.href === '/profil' && viewingAs}
+						<Avatar name={viewingAs.name} id={viewingAs.id} size={22} />
+					{:else}
+						<item.icon size={20} strokeWidth={1.6} />
+					{/if}
 					{#if badge(item.href)}
 						<span
 							class="count"
@@ -159,6 +175,25 @@
 		font-weight: 700;
 		line-height: 17px;
 		text-align: center;
+	}
+
+	/* Als Beispielperson unterwegs: Profil grün hinterlegt mit Initialen und Vornamen */
+	nav a.as-other,
+	nav a.as-other.active {
+		background: color-mix(in srgb, var(--ok) 22%, transparent);
+		color: var(--text);
+		box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ok) 60%, transparent);
+	}
+
+	/* Computer: ohne Symbole – der Zähler steht dann nach dem Wort statt darüber */
+	@media (min-width: 721px) {
+		.icon {
+			order: 1;
+		}
+
+		.count {
+			position: static;
+		}
 	}
 
 	@media (max-width: 720px) {

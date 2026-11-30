@@ -11,6 +11,7 @@
 		Shield,
 		Smartphone,
 		SunMoon,
+		Undo2,
 		UserPlus
 	} from '@lucide/svelte';
 	import InstallGuide from '#lib/components/InstallGuide.svelte';
@@ -22,6 +23,16 @@
 	let { data, form }: PageProps = $props();
 	const p = $derived(data.profile);
 
+	/** «Als Beispielperson ansehen» beenden: zurück zum eigenen Konto. */
+	async function backToMe() {
+		await fetch('/api/beispiel', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ action: 'zurueck' })
+		});
+		location.href = '/admin/einstellungen#beispieldaten';
+	}
+
 	// Auf dem Handy im Browser: Hinweis, Fotocomp als App zu installieren
 	let showInstall = $state(false);
 	onMount(() => (showInstall = platform() !== 'other' && !isStandalone()));
@@ -30,6 +41,14 @@
 <svelte:head><title>Profil · Fotocomp</title></svelte:head>
 
 <div class="page narrow stack" style="--gap: 40px">
+	<!-- «Als Beispielperson ansehen» (Beta): hier geht es zurück zum eigenen Konto -->
+	{#if data.viewingAs}
+		<section class="card as-other">
+			<span>Du siehst Fotocomp als <strong>{data.viewingAs.name}</strong> (Beispielperson).</span>
+			<button class="btn small" onclick={backToMe}>Zurück zu mir</button>
+		</section>
+	{/if}
+
 	<div class="stack" style="--gap: 6px">
 		<p class="eyebrow">Profil</p>
 		<h1>{p.name}</h1>
@@ -95,6 +114,13 @@
 
 	<!-- Einstellungen als Liste: jede Zeile ist als Ganzes klickbar -->
 	<div class="list">
+		{#if data.viewingAs}
+			<button class="item back" onclick={backToMe}>
+				<Undo2 size={18} />
+				<span>Zurück zu meinem Konto</span>
+				<ChevronRight size={18} class="chevron" />
+			</button>
+		{/if}
 		<a class="item" href="/person/{data.profile.id}">
 			<Images size={18} />
 			<span>Meine Seite</span>
@@ -132,17 +158,30 @@
 			<span>Darstellung</span>
 			<ThemeToggle theme={data.theme} />
 		</div>
-		<form method="POST" action="/abmelden">
-			<button class="item logout">
-				<LogOut size={18} />
-				<span>Abmelden</span>
-				<ChevronRight size={18} class="chevron" />
-			</button>
-		</form>
+		<!-- Als Beispielperson: Abmelden würde auch das eigene Konto abmelden -->
+		{#if !data.viewingAs}
+			<form method="POST" action="/abmelden">
+				<button class="item logout">
+					<LogOut size={18} />
+					<span>Abmelden</span>
+					<ChevronRight size={18} class="chevron" />
+				</button>
+			</form>
+		{/if}
 	</div>
 </div>
 
 <style>
+	.as-other {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px 16px;
+		border: 1px solid color-mix(in srgb, var(--ok) 60%, transparent);
+		background: color-mix(in srgb, var(--ok) 12%, var(--surface));
+	}
+
 	.install p {
 		margin: 0;
 	}
@@ -189,5 +228,10 @@
 
 	.logout {
 		color: var(--danger);
+	}
+
+	.back {
+		color: var(--ok);
+		font-weight: 600;
 	}
 </style>
