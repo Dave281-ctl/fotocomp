@@ -1,6 +1,8 @@
 import { fail } from '@sveltejs/kit';
 import { adminRetention } from '#lib/chat-rules.ts';
 import { applyAdminRetention } from '#lib/server/chat.ts';
+import { config } from '#lib/server/config.ts';
+import { demoStatus, demoSummary } from '#lib/server/demo/index.ts';
 import { UserError } from '#lib/server/errors.ts';
 import { getSettings, setSetting } from '#lib/server/settings.ts';
 import { formatWhen } from '#lib/schedule.ts';
@@ -15,7 +17,9 @@ export const load: PageServerLoad = async () => {
 		update,
 		setupText: describeSetup(update.setup),
 		checked: formatWhen(update.checkedAt, new Date()),
-		checkHour: `${String(CHECK_HOUR).padStart(2, '0')}:00`
+		checkHour: `${String(CHECK_HOUR).padStart(2, '0')}:00`,
+		// Nur auf der Beta-Instanz: Beispieldaten
+		demo: config.channel === 'beta' ? { summary: await demoSummary(), status: demoStatus() } : null
 	};
 };
 

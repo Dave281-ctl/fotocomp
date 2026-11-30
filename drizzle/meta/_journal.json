@@ -57,6 +57,13 @@
       "when": 1795692255142,
       "tag": "0007_news_views",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795961010231,
+      "tag": "0008_beispieldaten",
+      "breakpoints": true
     }
   ]
 }

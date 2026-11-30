@@ -42,6 +42,8 @@ export const users = pgTable('users', {
 	emailNotifications: boolean('email_notifications').notNull().default(true),
 	/** Mitteilungen pro Art und Kanal (Push/Mail); leer = Standard (siehe notify.ts). */
 	notify: jsonb('notify').$type<Partial<NotifyPrefs>>(),
+	/** Beispielperson (nur Beta, Admin → Einstellungen → Beispieldaten). */
+	isDemo: boolean('is_demo').notNull().default(false),
 	/** Eigene Chatnachrichten nach so vielen Tagen löschen; leer = Vorgabe des Admins. */
 	chatRetentionDays: integer('chat_retention_days'),
 	/** Push für Chatnachrichten; leer = Standard (siehe chat-rules.ts). */
@@ -112,6 +114,8 @@ export const themes = pgTable('themes', {
 	createdBy: integer('created_by').references(() => users.id, { onDelete: 'set null' }),
 	/** Gesetzt, wenn das Thema von Hand beendet wurde. */
 	endedAt: timestamp('ended_at', { withTimezone: true }),
+	/** Beispielthema (nur Beta, Admin → Einstellungen → Beispieldaten). */
+	isDemo: boolean('is_demo').notNull().default(false),
 	createdAt: createdAt()
 });
 

@@ -118,15 +118,31 @@ Bietet an, diese Schritte zu übernehmen, und erkläre jeweils kurz, was passier
 ## Beta testen und veröffentlichen
 
 Es gibt zwei Instanzen auf dem NAS: die **stabile** Plattform (alle Freunde, Image `:latest`)
-und die **Beta-Instanz** (zum Testen, Image `:beta`, gestreiftes «BETA»-Band).
+und die **Beta-Instanz** (zum Testen, Image `:beta`, farbig hinterlegte Versionsnummer unten).
 
-- **Beta-Version** (aus dem aktuellen `main`, nichts muss erhöht werden):
+- **Beta-Version** (nichts muss erhöht werden) – aus dem aktuellen `main` **oder** direkt aus
+  einem Branch, um eine Funktion vor dem Zusammenführen auf der Beta-Instanz zu testen:
   ```bash
-  git switch main && git pull
-  HEAD=$(git rev-parse HEAD)
-  gh release create v0.9.0-beta.1 --prerelease --target "$HEAD" --title "v0.9.0-beta.1" --notes "…"
+  # aus main:    git switch main && git pull
+  # aus Branch:  im Branch bleiben, Prüfungen grün, alles hochgeladen (git push)
+  git ls-remote origin refs/heads/<branch>   # muss gleich sein wie:
+  git rev-parse HEAD
+  gh release create v0.9.0-beta.1 --prerelease --target "$(git rev-parse HEAD)" --title "v0.9.0-beta.1" --notes "…"
   ```
-  → Nur die Beta-Instanz bekommt sie. Die nächste Beta derselben Version heisst `-beta.2` usw.
+  → Nur die Beta-Instanz bekommt sie. Die nächste Beta heisst `-beta.2` usw. – fortlaufend,
+  egal aus welchem Branch. Bei einer Beta aus einem Branch in der Release-Notiz vermerken,
+  aus welchem Pull Request sie stammt.
+- **Wer darf was?**
+  - **Beta veröffentlichen darf jede Person allein** – ohne Freigabe der anderen. Die
+    Beta-Instanz ist zum Ausprobieren da.
+  - **Etwas in `main` aufnehmen** (Pull Request zusammenführen) und **stabile Versionen**
+    brauchen die **Freigabe von beiden**: die eine erstellt den Pull Request, die andere gibt
+    ihn frei.
+  - Die Beta-Instanz hat immer nur **eine** Version. Eine Beta aus dem eigenen Branch
+    überschreibt, was die andere Person gerade testet → kurz absprechen.
+  - Eine Beta aus einem Branch **mit Migration** ändert die Datenbank der Beta-Instanz. Diese
+    Migration danach nicht mehr neu erzeugen (sonst passt die Beta-Datenbank nicht mehr);
+    lässt es sich nicht vermeiden, die Beta-Datenbank aus der Sicherung zurückholen.
 - **Stabile Version**, wenn die Beta gut ist:
   1. Branch `release/v0.9.0`, darin `npm version 0.9.0 --no-git-tag-version`, Pull Request,
      zusammenführen (siehe oben).

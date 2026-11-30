@@ -11,6 +11,7 @@
 		Shield,
 		Smartphone,
 		SunMoon,
+		Undo2,
 		UserPlus
 	} from '@lucide/svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
@@ -23,6 +24,16 @@
 
 	let { data, form }: PageProps = $props();
 	const p = $derived(data.profile);
+
+	/** «Als Beispielperson ansehen» beenden: zurück zum eigenen Konto. */
+	async function backToMe() {
+		await fetch('/api/beispiel', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ action: 'zurueck' })
+		});
+		location.href = '/admin/einstellungen#beispieldaten';
+	}
 
 	// Auf dem Handy im Browser: Hinweis, Fotocomp als App zu installieren
 	let canInstall = $state(false);
@@ -44,6 +55,14 @@
 <svelte:head><title>Profil · Fotocomp</title></svelte:head>
 
 <div class="page narrow profil">
+	<!-- «Als Beispielperson ansehen» (Beta): hier geht es zurück zum eigenen Konto -->
+	{#if data.viewingAs}
+		<section class="card as-other">
+			<span>Du siehst Fotocomp als <strong>{data.viewingAs.name}</strong> (Beispielperson).</span>
+			<button class="btn small" onclick={backToMe}>Zurück zu mir</button>
+		</section>
+	{/if}
+
 	<!-- Kopf: Bild, Name, seit wann dabei -->
 	<section class="me">
 		<Avatar name={p.name} id={p.id} size={72} />
@@ -95,6 +114,14 @@
 	<p class="section"><span>Einstellungen</span></p>
 	<!-- Einstellungen als Liste: jede Zeile ist als Ganzes klickbar -->
 	<div class="tile list">
+		{#if data.viewingAs}
+			<button class="item back" onclick={backToMe}>
+				<Undo2 size={20} />
+				<span>Zurück zu meinem Konto</span>
+				<span></span>
+				<ChevronRight size={18} class="chevron" />
+			</button>
+		{/if}
 		<a class="item" href="/profil/mitteilungen">
 			<Bell size={20} />
 			<span>Mitteilungen</span>
@@ -201,12 +228,27 @@
 		{/if}
 	</div>
 
-	<form method="POST" action="/abmelden">
-		<button class="logout">Abmelden</button>
-	</form>
+	<!-- Als Beispielperson: Abmelden würde auch das eigene Konto abmelden -->
+	{#if !data.viewingAs}
+		<form method="POST" action="/abmelden">
+			<button class="logout">Abmelden</button>
+		</form>
+	{/if}
 </div>
 
 <style>
+	.as-other {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px 16px;
+		padding: 14px;
+		border-radius: var(--radius);
+		border: 1px solid color-mix(in srgb, var(--ok) 60%, transparent);
+		background: color-mix(in srgb, var(--ok) 12%, var(--surface));
+	}
+
 	.profil {
 		display: flex;
 		flex-direction: column;
@@ -441,5 +483,10 @@
 		font-size: 16px;
 		font-weight: 700;
 		cursor: pointer;
+	}
+
+	.back {
+		color: var(--ok);
+		font-weight: 600;
 	}
 </style>
