@@ -53,6 +53,8 @@
 	let muteMenu = $state(false);
 	let error = $state('');
 	let scroller: HTMLDivElement;
+	/** Abstand vom unteren Ende des Verlaufs (für «unten festhalten» bei Grössenänderung) */
+	let fromBottom = 0;
 	let composer = $state<ReturnType<typeof ChatComposer>>();
 
 	const EMOJIS =
@@ -137,6 +139,16 @@
 		};
 		vv?.addEventListener('resize', onResize);
 
+		// Ändert der Verlauf seine Höhe (Tastatur auf/zu, Menü unten weg), bleibt der Abstand
+		// zum unteren Ende gleich – die unterste sichtbare Nachricht rutscht nicht weg.
+		let height = scroller.clientHeight;
+		const keepBottom = new ResizeObserver(() => {
+			if (scroller.clientHeight === height) return;
+			height = scroller.clientHeight;
+			scroller.scrollTop = scroller.scrollHeight - scroller.clientHeight - fromBottom;
+		});
+		keepBottom.observe(scroller);
+
 		// iPhone: Die Seite hinter dem Chat darf sich nicht verschieben (sonst ist mit offener
 		// Tastatur plötzlich alles schwarz). Wischen nur dort, wo wirklich etwas scrollt.
 		const onTouchMove = (e: TouchEvent) => {
@@ -154,6 +166,7 @@
 			setOpenChat(null);
 			document.removeEventListener('visibilitychange', onVisible);
 			vv?.removeEventListener('resize', onResize);
+			keepBottom.disconnect();
 			document.documentElement.style.removeProperty('--kb');
 			delete document.documentElement.dataset.typing;
 		};
@@ -390,7 +403,10 @@
 	<div
 		class="scroller"
 		bind:this={scroller}
-		onscroll={() => scroller.scrollTop < 80 && loadOlder()}
+		onscroll={() => {
+			fromBottom = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
+			if (scroller.scrollTop < 80) loadOlder();
+		}}
 	>
 		<div class="inner">
 			<p class="retention">
