@@ -348,7 +348,10 @@
 		}
 	}
 
+	/* Ragen etwas über den Rand der Blase; z-index, damit sie vor ihr liegen */
 	.reactions {
+		position: relative;
+		z-index: 1;
 		display: flex;
 		flex-wrap: wrap;
 		gap: 4px;
