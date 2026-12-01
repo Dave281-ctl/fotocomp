@@ -139,6 +139,20 @@
 		};
 		vv?.addEventListener('resize', onResize);
 
+		// iOS schiebt beim Antippen des Eingabefelds selten die ganze Seite nach oben.
+		// Einmal, wenn die Tastatur offen ist, nachsehen und nur dann zurückschieben.
+		let settleTimer: ReturnType<typeof setTimeout> | undefined;
+		const onFocusIn = (e: FocusEvent) => {
+			if (!(e.target instanceof HTMLTextAreaElement)) return;
+			clearTimeout(settleTimer);
+			settleTimer = setTimeout(() => {
+				if (window.scrollY === 0 && (vv?.offsetTop ?? 0) === 0) return;
+				window.scrollTo(0, 0);
+				requestAnimationFrame(onResize);
+			}, 500);
+		};
+		document.addEventListener('focusin', onFocusIn);
+
 		// Ändert der Verlauf seine Höhe (Tastatur auf/zu, Menü unten weg), bleibt der Abstand
 		// zum unteren Ende gleich – die unterste sichtbare Nachricht rutscht nicht weg.
 		let height = scroller.clientHeight;
@@ -166,6 +180,8 @@
 			setOpenChat(null);
 			document.removeEventListener('visibilitychange', onVisible);
 			vv?.removeEventListener('resize', onResize);
+			document.removeEventListener('focusin', onFocusIn);
+			clearTimeout(settleTimer);
 			keepBottom.disconnect();
 			document.documentElement.style.removeProperty('--kb');
 			delete document.documentElement.dataset.typing;
