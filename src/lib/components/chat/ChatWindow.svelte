@@ -142,8 +142,17 @@
 			document.removeEventListener('visibilitychange', onVisible);
 			vv?.removeEventListener('resize', onResize);
 			document.documentElement.style.removeProperty('--kb');
+			delete document.documentElement.dataset.typing;
 		};
 	});
+
+	// Handy: Solange das Eingabefeld aktiv ist (Tastatur offen), verschwindet das Menü unten
+	function typing(on: boolean, e: FocusEvent) {
+		const bottom = e.currentTarget as HTMLElement;
+		if (!on && bottom.contains(e.relatedTarget as Node | null)) return;
+		if (on) document.documentElement.dataset.typing = '';
+		else delete document.documentElement.dataset.typing;
+	}
 
 	let loadingOlder = $state(false);
 	async function loadOlder() {
@@ -412,7 +421,7 @@
 		</div>
 	</div>
 
-	<div class="bottom">
+	<div class="bottom" onfocusin={(e) => typing(true, e)} onfocusout={(e) => typing(false, e)}>
 		{#if error}<p class="error">{error}</p>{/if}
 		{#if props.write}
 			<ChatComposer
@@ -532,6 +541,11 @@
 	@media (max-width: 720px) {
 		.chat {
 			bottom: max(var(--tabbar-space), var(--kb, 0px));
+		}
+
+		/* Beim Schreiben ist das Menü weg: das Fenster reicht bis an die Tastatur */
+		:global(html[data-typing]) .chat {
+			bottom: var(--kb, 0px);
 		}
 	}
 

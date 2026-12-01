@@ -154,6 +154,11 @@ p {
 		display: none;
 	}
 
+	/* Chat: beim Schreiben (Tastatur offen) ist das Menü unten ausgeblendet */
+	html[data-typing] .app-header nav {
+		display: none;
+	}
+
 	body:has([data-back-link]) main {
 		padding-top: calc(var(--safe-top) + 6px);
 	}
