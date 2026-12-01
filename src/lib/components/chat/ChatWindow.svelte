@@ -128,24 +128,14 @@
 		const onVisible = () => !document.hidden && markRead();
 		document.addEventListener('visibilitychange', onVisible);
 
-		// iPhone: Tastatur verkleinert den sichtbaren Bereich – Eingabe darüber halten.
-		// iOS schiebt beim Öffnen der Tastatur die ganze Seite nach oben, damit das Feld
-		// sichtbar ist – das Chatfenster rückt dann aber selbst über die Tastatur. Deshalb
-		// die Seite immer ganz oben halten und unten im Verlauf bleiben, wenn man dort war.
+		// iPhone: Tastatur verkleinert den sichtbaren Bereich – Eingabe darüber halten
 		const vv = window.visualViewport;
-		const pinTop = () => {
-			if (window.scrollY !== 0) window.scrollTo(0, 0);
-		};
 		const onResize = () => {
 			if (!vv) return;
-			const stick = nearBottom();
-			pinTop();
 			const kb = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
 			document.documentElement.style.setProperty('--kb', `${kb}px`);
-			if (stick) requestAnimationFrame(() => (scroller.scrollTop = scroller.scrollHeight));
 		};
 		vv?.addEventListener('resize', onResize);
-		vv?.addEventListener('scroll', onResize);
 
 		// iPhone: Die Seite hinter dem Chat darf sich nicht verschieben (sonst ist mit offener
 		// Tastatur plötzlich alles schwarz). Wischen nur dort, wo wirklich etwas scrollt.
@@ -164,7 +154,6 @@
 			setOpenChat(null);
 			document.removeEventListener('visibilitychange', onVisible);
 			vv?.removeEventListener('resize', onResize);
-			vv?.removeEventListener('scroll', onResize);
 			document.documentElement.style.removeProperty('--kb');
 			delete document.documentElement.dataset.typing;
 		};
