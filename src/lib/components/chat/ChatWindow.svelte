@@ -136,7 +136,20 @@
 			document.documentElement.style.setProperty('--kb', `${kb}px`);
 		};
 		vv?.addEventListener('resize', onResize);
+
+		// iPhone: Die Seite hinter dem Chat darf sich nicht verschieben (sonst ist mit offener
+		// Tastatur plötzlich alles schwarz). Wischen nur dort, wo wirklich etwas scrollt.
+		const onTouchMove = (e: TouchEvent) => {
+			for (let el = e.target as HTMLElement | null; el; el = el.parentElement) {
+				if (el === document.body) break;
+				const y = getComputedStyle(el).overflowY;
+				if ((y === 'auto' || y === 'scroll') && el.scrollHeight > el.clientHeight) return;
+			}
+			e.preventDefault();
+		};
+		document.addEventListener('touchmove', onTouchMove, { passive: false });
 		return () => {
+			document.removeEventListener('touchmove', onTouchMove);
 			off();
 			setOpenChat(null);
 			document.removeEventListener('visibilitychange', onVisible);
