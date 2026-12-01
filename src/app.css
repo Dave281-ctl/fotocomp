@@ -54,9 +54,9 @@
 	--gutter: clamp(16px, 4vw, 32px);
 	--nav-h: 64px;
 	/* Als App vom Home-Bildschirm liegt die Statusleiste (Uhr, Akku) über dem Inhalt.
-	   Nach den Apple-Richtlinien beginnen Knöpfe direkt am sicheren Bereich, ohne
-	   Zuschlag; der unscharfe Verlauf darf hinter ihnen liegen. Ohne Statusleiste 0. */
-	--safe-top: env(safe-area-inset-top, 0px);
+	   Mit 15 % Zuschlag steht das Logo gleich hoch wie im früheren Design – knapp
+	   unter dem unscharfen Verlauf der Statusleiste. Ohne Statusleiste bleibt es 0. */
+	--safe-top: calc(env(safe-area-inset-top, 0px) * 1.15);
 	--header-h: calc(var(--nav-h) + var(--safe-top));
 	/* Handy: Abstand der Insel-Leiste vom unteren Rand und Platz, den sie belegt */
 	--tabbar-bottom: max(12px, env(safe-area-inset-bottom));
