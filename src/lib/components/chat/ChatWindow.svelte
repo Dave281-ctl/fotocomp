@@ -291,7 +291,7 @@
 	);
 </script>
 
-<div class="chat" data-no-pull>
+<div class="chat" data-no-pull data-chat-window>
 	<header class="row">
 		<a class="back" href="/chat" aria-label="Zurück zur Chatliste"><ChevronLeft size={22} /></a>
 		{#if props.header.person}

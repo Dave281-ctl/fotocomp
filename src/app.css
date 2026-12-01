@@ -75,6 +75,14 @@ html {
 	overscroll-behavior-y: contain;
 }
 
+/* iOS-Fehler bei Apps vom Home-Bildschirm: Ist die Seite kürzer als der Bildschirm,
+   rutscht alles unten Fixierte (Menü-Leiste) um die Höhe der Statusleiste nach oben.
+   Im Chat liegt das Fenster fest über einer fast leeren Seite – sie wird hier künstlich
+   hoch genug gemacht. */
+html:has([data-chat-window]) {
+	min-height: calc(100% + env(safe-area-inset-top, 0px));
+}
+
 body {
 	margin: 0;
 	background: var(--bg);
