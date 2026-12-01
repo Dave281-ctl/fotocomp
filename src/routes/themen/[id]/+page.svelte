@@ -230,7 +230,7 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		height: 56px;
+		height: var(--nav-h);
 		padding: 0 8px;
 		color: #fff;
 		text-shadow: 0 1px 8px rgb(0 0 0 / 0.45);

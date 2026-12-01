@@ -54,9 +54,9 @@
 	--gutter: clamp(16px, 4vw, 32px);
 	--nav-h: 64px;
 	/* Als App vom Home-Bildschirm liegt die Statusleiste (Uhr, Akku) über dem Inhalt.
-	   iOS legt darunter einen unscharfen Verlauf; mit etwa 30 % Zuschlag beginnen
-	   Überschriften und Knöpfe unterhalb davon. Ohne Statusleiste bleibt es 0. */
-	--safe-top: calc(env(safe-area-inset-top, 0px) * 1.3);
+	   Nach den Apple-Richtlinien beginnen Knöpfe direkt am sicheren Bereich, ohne
+	   Zuschlag; der unscharfe Verlauf darf hinter ihnen liegen. Ohne Statusleiste 0. */
+	--safe-top: env(safe-area-inset-top, 0px);
 	--header-h: calc(var(--nav-h) + var(--safe-top));
 	/* Handy: Abstand der Insel-Leiste vom unteren Rand und Platz, den sie belegt */
 	--tabbar-bottom: max(12px, env(safe-area-inset-bottom));
@@ -131,6 +131,12 @@ p {
 
 /* Handy: Inhalt beginnt knapp unter der Kopfzeile (Ben-FINAL) */
 @media (max-width: 720px) {
+	/* Kopfzeile mit Logo bzw. Zurück-Knopf: 44 pt wie bei iOS, die kleinste gut
+	   antippbare Höhe nach den Apple-Richtlinien */
+	:root {
+		--nav-h: 44px;
+	}
+
 	.page {
 		padding-top: 8px;
 	}
