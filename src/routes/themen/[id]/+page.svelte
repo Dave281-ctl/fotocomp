@@ -164,7 +164,7 @@
 
 		<!-- Das Neueste zuerst: Siegertreppchen -->
 		{#if data.gallery.highlight}
-				{@const h = data.gallery.highlight}
+			{@const h = data.gallery.highlight}
 			<div class="col">
 				<p class="section">
 					<span>{h.title}</span>
