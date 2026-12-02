@@ -62,7 +62,7 @@
 
 <svelte:head><title>Galerie · Fotocomp</title></svelte:head>
 
-<div class="page narrow galerie">
+<div class="page galerie">
 	<header class="title">
 		<h1>Galerie</h1>
 		<p class="muted small">Wochenfotos, Tagessieger und alles ab {WOW_MIN_STARS} Sternen.</p>
@@ -345,5 +345,37 @@
 		background: var(--surface);
 		font-size: 14px;
 		font-weight: 700;
+	}
+
+	/* Computer: Siegerfoto breit und flacher, Mosaik in mehr Spalten */
+	@media (min-width: 721px) {
+		.galerie {
+			gap: 16px;
+		}
+
+		.hero img {
+			height: min(60vh, 560px);
+			max-height: none;
+		}
+
+		.hero-caption {
+			left: 20px;
+			right: 20px;
+			bottom: 18px;
+		}
+
+		.hero-who strong {
+			font-size: 22px;
+		}
+
+		.mosaic {
+			columns: 3;
+		}
+	}
+
+	@media (min-width: 1100px) {
+		.mosaic {
+			columns: 4;
+		}
 	}
 </style>

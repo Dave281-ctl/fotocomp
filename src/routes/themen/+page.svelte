@@ -37,7 +37,7 @@
 
 <svelte:head><title>Themen · Fotocomp</title></svelte:head>
 
-<div class="page narrow themen">
+<div class="page themen">
 	<h1>Themen</h1>
 
 	<div class="segmented" role="tablist" aria-label="Themen anzeigen">
@@ -85,32 +85,34 @@
 	{/snippet}
 
 	{#if current === 'mine'}
-		{#each mineOpen as t (t.id)}
-			<a class="card-big" href="/themen/{t.id}">
-				<span class="cover" class:nocover={!t.cover}>
-					{#if t.cover}
-						<img src={photoSrc(t.cover, 1200)} alt="" loading="lazy" />
-					{/if}
-					<span class="shade" aria-hidden="true"></span>
-					{#if t.missing}<span class="badge-missing">Dein Foto fehlt</span>{/if}
-					<span class="cover-title">{t.title}</span>
-				</span>
-				<span class="card-body">
-					{#if t.description}<span class="desc">{t.description}</span>{/if}
-					<span class="card-foot">
-						<span class="faces" aria-label="{t.members} dabei">
-							{#each t.faces as person (person.id)}
-								<Avatar name={person.name} id={person.id} size={26} />
-							{/each}
-							{#if t.members - 1 > t.faces.length}
-								<span class="more">+{t.members - 1 - t.faces.length}</span>
-							{/if}
-						</span>
-						<span class="muted small">{status(t)}</span>
+		<div class="cards">
+			{#each mineOpen as t (t.id)}
+				<a class="card-big" href="/themen/{t.id}">
+					<span class="cover" class:nocover={!t.cover}>
+						{#if t.cover}
+							<img src={photoSrc(t.cover, 1200)} alt="" loading="lazy" />
+						{/if}
+						<span class="shade" aria-hidden="true"></span>
+						{#if t.missing}<span class="badge-missing">Dein Foto fehlt</span>{/if}
+						<span class="cover-title">{t.title}</span>
 					</span>
-				</span>
-			</a>
-		{/each}
+					<span class="card-body">
+						{#if t.description}<span class="desc">{t.description}</span>{/if}
+						<span class="card-foot">
+							<span class="faces" aria-label="{t.members} dabei">
+								{#each t.faces as person (person.id)}
+									<Avatar name={person.name} id={person.id} size={26} />
+								{/each}
+								{#if t.members - 1 > t.faces.length}
+									<span class="more">+{t.members - 1 - t.faces.length}</span>
+								{/if}
+							</span>
+							<span class="muted small">{status(t)}</span>
+						</span>
+					</span>
+				</a>
+			{/each}
+		</div>
 
 		{#if others.length}
 			<h2 class="section">Weitere Themen</h2>
@@ -391,6 +393,13 @@
 		color: var(--text);
 	}
 
+	/* Eigene Themen: am Handy untereinander, am Computer als Raster */
+	.cards {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 12px;
+	}
+
 	.new {
 		display: flex;
 		align-items: center;
@@ -402,5 +411,48 @@
 		border: 1.5px dashed var(--edge);
 		font-size: 15px;
 		font-weight: 700;
+	}
+
+	/* Computer: die Breite nutzen */
+	@media (min-width: 721px) {
+		.themen {
+			gap: 16px;
+		}
+
+		.segmented,
+		.search {
+			width: 100%;
+			max-width: 420px;
+		}
+
+		.cards {
+			grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+			gap: 16px;
+		}
+
+		.cover {
+			height: 220px;
+		}
+
+		/* Weitere Themen in zwei Spalten */
+		.list {
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			column-gap: 32px;
+			padding: 0 18px;
+		}
+
+		.list li + li {
+			border-top: 0;
+		}
+
+		.list li:nth-child(n + 3) {
+			border-top: 1px solid var(--line);
+		}
+
+		.new {
+			align-self: flex-start;
+			padding: 12px 22px;
+		}
 	}
 </style>
