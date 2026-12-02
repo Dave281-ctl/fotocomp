@@ -141,7 +141,7 @@
 			<img
 				src={photoSrc(photo.id)}
 				srcset={photoSrcset(photo.id)}
-				sizes="(max-width: 600px) 100vw, 600px"
+				sizes="(max-width: 900px) 100vw, 60vw"
 				alt="Foto im Thema {data.theme.title}"
 			/>
 			<span class="hero-shade" aria-hidden="true"></span>
@@ -814,5 +814,39 @@
 		display: flex;
 		flex-direction: column;
 		gap: 10px;
+	}
+
+	/* Computer: Bild gross links (bleibt beim Scrollen stehen), Infos rechts daneben */
+	@media (min-width: 900px) {
+		.infos {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) 400px;
+			align-items: start;
+			gap: 32px;
+			max-width: var(--page);
+			margin: 0 auto;
+			padding: 24px var(--gutter) 0;
+		}
+
+		/* Rahmen so gross wie das Bild: Hochformat ohne schwarze Ränder */
+		.infos .hero {
+			position: sticky;
+			top: calc(var(--header-h) + 16px);
+			justify-self: center;
+			width: min(100%, calc((100vh - var(--header-h) - 48px) * var(--ratio)));
+			max-width: none;
+			margin: 0;
+		}
+
+		.infos .hero img {
+			display: block;
+			max-height: none;
+		}
+
+		.info-body {
+			max-width: none;
+			margin: 0;
+			padding: 0 0 96px;
+		}
 	}
 </style>
