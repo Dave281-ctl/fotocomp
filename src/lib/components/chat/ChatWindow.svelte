@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
+	import { page } from '$app/state';
+	import { backTarget, goBack } from '#lib/back.svelte.ts';
 	import {
 		Bell,
 		BellOff,
@@ -35,6 +37,8 @@
 		me: { id: number; isAdmin: boolean };
 	}
 	let props: Props = $props();
+	// Zurück dorthin, wo man den Chat geöffnet hat (sonst zur Chatliste)
+	const back = $derived(backTarget(page.url.pathname, { href: '/chat', label: 'Chat' }));
 	// Der Verlauf lebt hier weiter (Echtzeit, Nachladen) – Startwerte aus den Props
 	// svelte-ignore state_referenced_locally
 	let messages = $state<ChatMessage[]>(props.initial);
@@ -328,7 +332,14 @@
 
 <div class="chat" data-no-pull data-chat-window>
 	<header class="row">
-		<a class="back" href="/chat" aria-label="Zurück zur Chatliste"><ChevronLeft size={22} /></a>
+		<a
+			class="back"
+			href={back.href}
+			onclick={(e) => goBack(e, back)}
+			aria-label="Zurück: {back.label}"
+		>
+			<ChevronLeft size={22} />
+		</a>
 		{#if props.header.person}
 			<Avatar name={props.header.person.name} id={props.header.person.id} size={36} />
 		{:else}

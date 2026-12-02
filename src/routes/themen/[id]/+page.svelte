@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { page } from '$app/state';
+	import { backTarget, goBack } from '#lib/back.svelte.ts';
 	import { enhance } from '$app/forms';
 	import { Check, ChevronLeft, Ellipsis, Upload } from '@lucide/svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
@@ -10,6 +12,7 @@
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
+	const back = $derived(backTarget(page.url.pathname, { href: '/themen', label: 'Themen' }));
 	const theme = $derived(data.theme);
 
 	const action: Record<Task['kind'], string> = {
@@ -69,7 +72,10 @@
 	{/if}
 	<span class="shade" aria-hidden="true"></span>
 	<header class="bar">
-		<a class="back" href="/themen"><ChevronLeft size={22} /> Themen</a>
+		<a class="back" href={back.href} onclick={(e) => goBack(e, back)}>
+			<ChevronLeft size={22} />
+			{back.label}
+		</a>
 		<a class="round" href="/themen/{theme.id}/details" aria-label="Details zum Thema">
 			<Ellipsis size={22} />
 		</a>

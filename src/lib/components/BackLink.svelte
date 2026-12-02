@@ -1,11 +1,19 @@
 <script lang="ts">
 	import { ChevronLeft } from '@lucide/svelte';
+	import { page } from '$app/state';
+	import { backTarget, goBack } from '#lib/back.svelte.ts';
 
-	/** Zurück-Knopf im Stil von «‹ Themen»: deutlich sichtbar, grosse Tippfläche. */
+	/**
+	 * Zurück-Knopf im Stil von «‹ Themen»: deutlich sichtbar, grosse Tippfläche.
+	 * Führt dorthin, wo man herkam; href/label gelten nur, wenn die Seite direkt geöffnet wurde.
+	 */
 	let { href, label }: { href: string; label: string } = $props();
+	const target = $derived(backTarget(page.url.pathname, { href, label }));
 </script>
 
-<a class="back" {href} data-back-link><ChevronLeft size={22} strokeWidth={2.2} />{label}</a>
+<a class="back" href={target.href} onclick={(e) => goBack(e, target)} data-back-link>
+	<ChevronLeft size={22} strokeWidth={2.2} />{target.label}
+</a>
 
 <style>
 	.back {

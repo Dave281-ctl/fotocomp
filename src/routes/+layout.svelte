@@ -7,9 +7,13 @@
 	import PushPrompt from '#lib/components/PushPrompt.svelte';
 	import { onMount } from 'svelte';
 	import { startLive } from '#lib/chat-live.svelte.ts';
+	import { trackBack } from '#lib/back.svelte.ts';
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
+
+	// Zurück-Knöpfe: merken, woher man auf jede Seite kam
+	trackBack();
 
 	// Echtzeit für den Chat und den Zähler im Menü
 	onMount(() => {
