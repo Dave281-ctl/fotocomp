@@ -1,8 +1,10 @@
 import { fail } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
 import { userRetentionOptions } from '#lib/chat-rules.ts';
+import { deleteAvatars, saveAvatar } from '#lib/server/avatars.ts';
 import { applyUserRetention, retentionFor } from '#lib/server/chat.ts';
 import { db } from '#lib/server/db.ts';
+import { UserError } from '#lib/server/errors.ts';
 import { getPerson } from '#lib/server/person.ts';
 import { users } from '#lib/server/schema.ts';
 import { now } from '#lib/server/time.ts';
@@ -31,7 +33,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 };
 
 export const actions: Actions = {
-	default: async ({ request, locals }) => {
+	save: async ({ request, locals }) => {
 		const form = await request.formData();
 		const name = String(form.get('name') ?? '').trim();
 		if (name.length < 2 || name.length > 40) {
@@ -53,5 +55,21 @@ export const actions: Actions = {
 			.where(eq(users.id, user.id));
 		if (days < ownDays) await applyUserRetention(user.id, days);
 		return { saved: true };
+	},
+
+	/** Profilbild hochladen oder ersetzen */
+	avatar: async ({ request, locals }) => {
+		const file = (await request.formData()).get('avatar');
+		if (!(file instanceof File)) return fail(400, { avatarError: 'Bitte ein Bild auswählen.' });
+		try {
+			await saveAvatar(locals.user!.id, file);
+		} catch (e) {
+			if (e instanceof UserError) return fail(e.status, { avatarError: e.message });
+			throw e;
+		}
+	},
+
+	removeAvatar: async ({ locals }) => {
+		await deleteAvatars([locals.user!.id]);
 	}
 };

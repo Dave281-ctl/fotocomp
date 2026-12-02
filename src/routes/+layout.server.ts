@@ -1,4 +1,5 @@
 import { redirect } from '@sveltejs/kit';
+import { avatarVersions } from '#lib/server/avatars.ts';
 import { unreadTotal } from '#lib/server/chat.ts';
 import { config } from '#lib/server/config.ts';
 import { BACK_COOKIE } from '#lib/server/demo/view-as.ts';
@@ -32,6 +33,8 @@ export const load: LayoutServerLoad = async ({ locals, url, depends, cookies }) 
 		channel: config.channel,
 		// «Als Beispielperson ansehen» (Beta): Name für das Band mit «Zurück zu mir»
 		viewingAs: user?.isDemo && cookies.get(BACK_COOKIE) ? { id: user.id, name: user.name } : null,
+		// Profilbilder aller Personen: Avatar.svelte sucht sich das passende heraus
+		avatars: user ? await avatarVersions() : {},
 		pushKey: user ? await vapidPublicKey() : null,
 		chatUnread: user ? await unreadTotal(user) : 0,
 		// Offene Aufgaben (Hochladen, Bewerten …) für den Zähler bei «Heute»

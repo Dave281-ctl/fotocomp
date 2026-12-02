@@ -4,6 +4,7 @@
 	import {
 		Award,
 		Bell,
+		Camera,
 		ChevronRight,
 		CircleHelp,
 		LifeBuoy,
@@ -44,6 +45,12 @@
 		if (location.hash === '#installieren') canInstall = showInstall = true;
 	});
 
+	// Profilbild: wird nach dem Auswählen sofort hochgeladen
+	let avatarForm: HTMLFormElement;
+	let uploading = $state(false);
+	let uploadFailed = $state(false);
+	const hasAvatar = $derived(!!data.avatars[p.id]);
+
 	const since = $derived(
 		new Intl.DateTimeFormat('de-CH', { month: 'short', year: 'numeric' }).format(
 			new Date(data.since)
@@ -68,11 +75,57 @@
 		<div class="col">
 			<!-- Kopf: Bild, Name, seit wann dabei -->
 			<section class="me">
-				<Avatar name={p.name} id={p.id} size={72} />
+				<form
+					bind:this={avatarForm}
+					method="POST"
+					action="?/avatar"
+					enctype="multipart/form-data"
+					use:enhance={() => {
+						uploading = true;
+						uploadFailed = false;
+						return async ({ result, update }) => {
+							// Verbindung weg oder Datei zu gross: auf der Seite bleiben
+							if (result.type === 'error') uploadFailed = true;
+							else await update();
+							avatarForm.reset();
+							uploading = false;
+						};
+					}}
+				>
+					<label class="photo" class:uploading>
+						<Avatar name={p.name} id={p.id} size={72} />
+						<span class="photo-badge"><Camera size={15} /></span>
+						<span class="visually-hidden">
+							{hasAvatar ? 'Profilbild ändern' : 'Profilbild hochladen'}
+						</span>
+						<input
+							class="visually-hidden"
+							type="file"
+							name="avatar"
+							accept="image/*,.heic,.heif"
+							disabled={uploading}
+							onchange={(e) => e.currentTarget.files?.length && avatarForm.requestSubmit()}
+						/>
+					</label>
+				</form>
 				<span class="me-text">
 					<h1>{p.name}</h1>
 					<span class="muted small">dabei seit {since}{data.isAdmin ? ' · Admin' : ''}</span>
 					<a class="link" href="/person/{p.id}">Meine Seite ansehen ›</a>
+					{#if uploading}
+						<span class="muted small" role="status">Profilbild wird hochgeladen …</span>
+					{:else if hasAvatar}
+						<form method="POST" action="?/removeAvatar" use:enhance>
+							<button class="remove">Profilbild entfernen</button>
+						</form>
+					{/if}
+					{#if uploadFailed || form?.avatarError}
+						<span class="error" role="alert">
+							{uploadFailed
+								? 'Das Hochladen hat nicht geklappt. Bitte nochmals versuchen.'
+								: form?.avatarError}
+						</span>
+					{/if}
 				</span>
 			</section>
 
@@ -154,6 +207,7 @@
 					</summary>
 					<form
 						method="POST"
+						action="?/save"
 						class="edit"
 						use:enhance={() =>
 							async ({ update }) =>
@@ -272,6 +326,51 @@
 		align-items: center;
 		gap: 16px;
 		padding: 8px 4px;
+	}
+
+	.photo {
+		position: relative;
+		display: block;
+		border-radius: 50%;
+		cursor: pointer;
+	}
+
+	.photo :global(.avatar) {
+		display: grid;
+	}
+
+	.photo:focus-within {
+		outline: 2px solid var(--accent);
+		outline-offset: 3px;
+	}
+
+	.photo.uploading {
+		opacity: 0.5;
+		cursor: progress;
+	}
+
+	.photo-badge {
+		position: absolute;
+		right: -4px;
+		bottom: -2px;
+		display: grid;
+		place-items: center;
+		width: 28px;
+		height: 28px;
+		border: 2px solid var(--bg);
+		border-radius: 50%;
+		background: var(--accent);
+		color: var(--accent-text);
+	}
+
+	.remove {
+		padding: 4px 0;
+		border: 0;
+		background: none;
+		color: var(--muted);
+		font: inherit;
+		font-size: 13px;
+		cursor: pointer;
 	}
 
 	.me-text {
