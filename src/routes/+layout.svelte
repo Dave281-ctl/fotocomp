@@ -3,8 +3,10 @@
 	import '@fontsource-variable/inter';
 	import '../app.css';
 	import Nav from '#lib/components/Nav.svelte';
+	import PortraitOnly from '#lib/components/PortraitOnly.svelte';
 	import PullToRefresh from '#lib/components/PullToRefresh.svelte';
 	import PushPrompt from '#lib/components/PushPrompt.svelte';
+	import StatusBar from '#lib/components/StatusBar.svelte';
 	import { onMount } from 'svelte';
 	import { startLive } from '#lib/chat-live.svelte.ts';
 	import { trackBack } from '#lib/back.svelte.ts';
@@ -26,15 +28,13 @@
 </svelte:head>
 
 {#if data.user}
-	<Nav
-		user={data.user}
-		themesHref={data.themesHref}
-		openTasks={data.openTasks}
-		viewingAs={data.viewingAs}
-	/>
+	<Nav user={data.user} openTasks={data.openTasks} viewingAs={data.viewingAs} />
+	<StatusBar />
 	<PullToRefresh />
 	{#if data.pushKey}<PushPrompt pushKey={data.pushKey} />{/if}
 {/if}
+
+<PortraitOnly />
 
 <main class:with-nav={data.user}>
 	{@render children()}

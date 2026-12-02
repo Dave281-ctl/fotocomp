@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Camera, MessageCircle, Trophy } from '@lucide/svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
+	import BackLink from '#lib/components/BackLink.svelte';
 	import Lightbox from '#lib/components/Lightbox.svelte';
 	import { formatAperture, formatFocal } from '#lib/exif-format.ts';
 	import { photoSrc, photoSrcset } from '#lib/media.ts';
@@ -31,6 +32,7 @@
 <svelte:head><title>{data.person.name} · Fotocomp</title></svelte:head>
 
 <div class="page stack" style="--gap: 40px">
+	<BackLink href="/" label="Heute" />
 	<header class="row head">
 		<Avatar name={data.person.name} id={data.person.id} size={64} />
 		<div class="stack" style="--gap: 4px">

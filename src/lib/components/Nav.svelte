@@ -6,12 +6,10 @@
 
 	let {
 		user,
-		themesHref = '/themen',
 		openTasks = 0,
 		viewingAs = null
 	}: {
 		user: { name: string; role: string };
-		themesHref?: string;
 		/** Offene Aufgaben (Zähler bei «Heute») */
 		openTasks?: number;
 		/** «Als Beispielperson ansehen»: Profil zeigt diese Person (hinterlegt) */
@@ -25,7 +23,7 @@
 
 	const items = $derived([
 		{ href: '/', label: 'Heute', icon: House },
-		{ href: themesHref, label: 'Themen', icon: Layers, section: '/themen' },
+		{ href: '/themen', label: 'Themen', icon: Layers },
 		{ href: '/galerie', label: 'Galerie', icon: Images },
 		{ href: '/chat', label: 'Chat', icon: MessageCircle },
 		{
@@ -41,8 +39,7 @@
 
 	const isActive = (href: string) =>
 		href === '/' ? page.url.pathname === '/' : page.url.pathname.startsWith(href);
-	const activeItem = (item: { href: string; section?: string }) =>
-		isActive(item.section ?? item.href);
+	const activeItem = (item: { href: string }) => isActive(item.href);
 
 	/**
 	 * Seiten mit grossem Titelbild steuern die Kopfzeile am Handy über `header`:
@@ -214,6 +211,12 @@
 			background: none;
 			color: #fff;
 			text-shadow: 0 1px 8px rgb(0 0 0 / 0.45);
+			/* Nur Logo und Menü sind antippbar, der Rest gehört dem Titelbild darunter */
+			pointer-events: none;
+		}
+
+		header.overlay > * {
+			pointer-events: auto;
 		}
 
 		nav {

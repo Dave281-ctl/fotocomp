@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { page } from '$app/state';
 	import { backTarget, goBack } from '#lib/back.svelte.ts';
 	import { enhance } from '$app/forms';
 	import { Check, ChevronLeft, Ellipsis, Upload } from '@lucide/svelte';
@@ -12,7 +11,7 @@
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
-	const back = $derived(backTarget(page.url.pathname, { href: '/themen', label: 'Themen' }));
+	const back = $derived(backTarget({ href: '/themen', label: 'Themen' }));
 	const theme = $derived(data.theme);
 
 	const action: Record<Task['kind'], string> = {
@@ -296,7 +295,6 @@
 		color: var(--muted);
 	}
 
-	/* Am Computer gibt es die normale Kopfzeile, also keinen Zurück-Knopf auf dem Bild */
 	@media (min-width: 721px) {
 		.hero {
 			margin-top: 24px;
@@ -304,7 +302,7 @@
 		}
 
 		.bar {
-			display: none;
+			top: 8px;
 		}
 	}
 

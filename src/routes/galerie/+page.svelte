@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Award, Star } from '@lucide/svelte';
+	import { snapshot } from '$app/navigation';
 	import { photoSrc, photoSrcset } from '#lib/media.ts';
 	import { addDays, formatShortDay } from '#lib/schedule.ts';
 	import { WOW_MIN_STARS } from '#lib/wow.ts';
@@ -9,6 +10,8 @@
 
 	// Filter nach Thema (nur im Browser, über die geladenen Wochen)
 	let themeId = $state<number | null>(null);
+	// Nach dem Ansehen eines Fotos ist der Filter noch gesetzt
+	snapshot({ capture: () => themeId, restore: (value) => (themeId = value) });
 	const themes = $derived(
 		[
 			...new Map(

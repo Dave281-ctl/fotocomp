@@ -7,13 +7,7 @@ import { openTaskCount } from '#lib/server/theme-status.ts';
 import { now } from '#lib/server/time.ts';
 import { vapidPublicKey } from '#lib/server/push.ts';
 import { REPO_URL } from '#lib/server/version.ts';
-import { getMemberships } from '#lib/server/themes.ts';
 import type { LayoutServerLoad } from './$types';
-
-async function themesHref(userId: number) {
-	const mine = await getMemberships(userId);
-	return mine.length === 1 ? `/themen/${mine[0].theme.id}` : '/themen';
-}
 
 /** Seiten, die auch vor Abschluss der Einführung erreichbar sind. */
 const BEFORE_ONBOARDING = ['/willkommen', '/abmelden'];
@@ -39,8 +33,6 @@ export const load: LayoutServerLoad = async ({ locals, url, depends, cookies }) 
 		chatUnread: user ? await unreadTotal(user) : 0,
 		// Offene Aufgaben (Hochladen, Bewerten …) für den Zähler bei «Heute»
 		openTasks: user ? await openTaskCount(user, now()) : 0,
-		// Genau ein Thema: Der Menüpunkt «Themen» führt direkt dorthin
-		themesHref: user ? await themesHref(user.id) : '/themen',
 		repoUrl: REPO_URL
 	};
 };

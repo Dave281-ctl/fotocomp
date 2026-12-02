@@ -13,6 +13,7 @@
 		Maximize,
 		X
 	} from '@lucide/svelte';
+	import { backTarget, goBack } from '#lib/back.svelte.ts';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import Lightbox from '#lib/components/Lightbox.svelte';
 	import Stars from '#lib/components/Stars.svelte';
@@ -54,13 +55,8 @@
 	const go = (id: number | null, keepInfos = infos) =>
 		id && goto(`/foto/${id}${keepInfos ? '?infos' : ''}`, { replace: true, reset: keepInfos });
 
-	function close(e: MouseEvent) {
-		// Innerhalb der App geöffnet: zurück; sonst zum Thema
-		if (history.length > 1 && document.referrer.startsWith(location.origin)) {
-			e.preventDefault();
-			history.back();
-		}
-	}
+	// ✕: zurück, woher man kam; direkt geöffnet zum Thema
+	const back = $derived(backTarget({ href: `/themen/${data.theme.id}`, label: data.theme.title }));
 
 	function keys(e: KeyboardEvent) {
 		if (fullscreen !== null || infos) return;
@@ -88,7 +84,7 @@
 	<!-- Foto im Fokus: nur das Bild, darunter die Aufnahmedaten -->
 	<div class="focus">
 		<header class="focus-bar">
-			<a class="round" href="/themen/{data.theme.id}" onclick={close} aria-label="Schliessen">
+			<a class="round" href={back.href} onclick={(e) => goBack(e, back)} aria-label="Schliessen">
 				<X size={22} />
 			</a>
 			{#if data.total > 1}<span class="counter">{data.pos} / {data.total}</span>{/if}

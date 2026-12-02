@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { ChevronLeft } from '@lucide/svelte';
-	import { page } from '$app/state';
 	import { backTarget, goBack } from '#lib/back.svelte.ts';
 
 	/**
@@ -8,7 +7,7 @@
 	 * Führt dorthin, wo man herkam; href/label gelten nur, wenn die Seite direkt geöffnet wurde.
 	 */
 	let { href, label }: { href: string; label: string } = $props();
-	const target = $derived(backTarget(page.url.pathname, { href, label }));
+	const target = $derived(backTarget({ href, label }));
 </script>
 
 <a class="back" href={target.href} onclick={(e) => goBack(e, target)} data-back-link>

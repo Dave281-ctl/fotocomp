@@ -1,4 +1,5 @@
 <script lang="ts">
+	import BackLink from '#lib/components/BackLink.svelte';
 	import { page } from '$app/state';
 	import type { LayoutProps } from './$types';
 
@@ -15,6 +16,7 @@
 
 <div class="page stack" style="--gap: 32px">
 	<div class="stack" style="--gap: 16px">
+		<BackLink href="/profil" label="Profil" />
 		<p class="eyebrow">Admin</p>
 		<nav class="tabs">
 			{#each tabs as tab (tab.href)}

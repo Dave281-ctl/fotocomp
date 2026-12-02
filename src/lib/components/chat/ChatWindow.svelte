@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
-	import { page } from '$app/state';
 	import { backTarget, goBack } from '#lib/back.svelte.ts';
 	import {
 		Bell,
@@ -38,7 +37,7 @@
 	}
 	let props: Props = $props();
 	// Zurück dorthin, wo man den Chat geöffnet hat (sonst zur Chatliste)
-	const back = $derived(backTarget(page.url.pathname, { href: '/chat', label: 'Chat' }));
+	const back = $derived(backTarget({ href: '/chat', label: 'Chat' }));
 	// Der Verlauf lebt hier weiter (Echtzeit, Nachladen) – Startwerte aus den Props
 	// svelte-ignore state_referenced_locally
 	let messages = $state<ChatMessage[]>(props.initial);
@@ -626,8 +625,10 @@
 
 	.back {
 		display: grid;
-		margin-left: -6px;
-		padding: 4px;
+		place-items: center;
+		width: 44px;
+		height: 44px;
+		margin-left: -14px;
 		color: var(--muted);
 	}
 
