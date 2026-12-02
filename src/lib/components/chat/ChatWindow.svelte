@@ -578,6 +578,24 @@
 		background: var(--bg);
 	}
 
+	/* Computer: das Fenster steht rechts neben der Chatliste (siehe chat/+layout.svelte) */
+	@media (min-width: 721px) {
+		:global(.conv) > .chat {
+			position: relative;
+			inset: auto;
+			z-index: auto;
+			height: 100%;
+			overflow: hidden;
+			border: 1px solid var(--line);
+			border-radius: var(--radius);
+		}
+
+		/* Die Liste ist daneben sichtbar, «zurück» braucht es nicht */
+		:global(.conv) > .chat .back {
+			display: none;
+		}
+	}
+
 	@media (max-width: 720px) {
 		.chat {
 			bottom: max(var(--tabbar-space), var(--kb, 0px));
