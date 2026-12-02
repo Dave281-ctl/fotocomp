@@ -54,7 +54,7 @@
 
 <svelte:head><title>Profil · Fotocomp</title></svelte:head>
 
-<div class="page narrow profil">
+<div class="page profil">
 	<!-- «Als Beispielperson ansehen» (Beta): hier geht es zurück zum eigenen Konto -->
 	{#if data.viewingAs}
 		<section class="card as-other">
@@ -63,177 +63,188 @@
 		</section>
 	{/if}
 
-	<!-- Kopf: Bild, Name, seit wann dabei -->
-	<section class="me">
-		<Avatar name={p.name} id={p.id} size={72} />
-		<span class="me-text">
-			<h1>{p.name}</h1>
-			<span class="muted small">dabei seit {since}{data.isAdmin ? ' · Admin' : ''}</span>
-			<a class="link" href="/person/{p.id}">Meine Seite ansehen ›</a>
-		</span>
-	</section>
+	<!-- Am Computer zwei Spalten: links Profil und Bilanz, rechts Einstellungen -->
+	<div class="cols">
+		<div class="col">
+			<!-- Kopf: Bild, Name, seit wann dabei -->
+			<section class="me">
+				<Avatar name={p.name} id={p.id} size={72} />
+				<span class="me-text">
+					<h1>{p.name}</h1>
+					<span class="muted small">dabei seit {since}{data.isAdmin ? ' · Admin' : ''}</span>
+					<a class="link" href="/person/{p.id}">Meine Seite ansehen ›</a>
+				</span>
+			</section>
 
-	<!-- Bilanz und Kameras -->
-	<section class="tile stats-tile">
-		<div class="stats">
-			<span><span class="muted">Fotos</span><strong>{data.stats.photos}</strong></span>
-			<span><span class="muted">Tagessiege</span><strong>{data.stats.dayWins}</strong></span>
-			<span><span class="muted">Wochenfotos</span><strong>{data.stats.weekWins}</strong></span>
-		</div>
-		{#if data.cameras.length}
-			<div class="cameras">
-				<span class="muted small">Meine Kameras</span>
-				{#each data.cameras as camera (camera.name)}
-					<span class="camera">
-						<span class="camera-name">{camera.name}</span>
-						<span class="track">
-							<span class="bar" style="width: {(camera.photos / maxCamera) * 100}%"></span>
-						</span>
-						<span class="muted">{camera.photos}</span>
-					</span>
-				{/each}
-			</div>
-		{/if}
-	</section>
-
-	{#if data.highlights.length}
-		<p class="section">
-			<span>Meine Highlights</span>
-			<a class="link" href="/person/{p.id}">Alle ›</a>
-		</p>
-		<div class="highlights">
-			{#each data.highlights as h (h.id)}
-				<a href="/foto/{h.id}" aria-label={h.badge === 'week' ? 'Wochenfoto' : 'Highlight'}>
-					<img src={photoSrc(h.id, 480)} alt="" loading="lazy" />
-					{#if h.badge}<span class="award"><Award size={14} /></span>{/if}
-				</a>
-			{/each}
-		</div>
-	{/if}
-
-	<p class="section"><span>Einstellungen</span></p>
-	<!-- Einstellungen als Liste: jede Zeile ist als Ganzes klickbar -->
-	<div class="tile list">
-		{#if data.viewingAs}
-			<button class="item back" onclick={backToMe}>
-				<Undo2 size={20} />
-				<span>Zurück zu meinem Konto</span>
-				<span></span>
-				<ChevronRight size={18} class="chevron" />
-			</button>
-		{/if}
-		<a class="item" href="/profil/mitteilungen">
-			<Bell size={20} />
-			<span>Mitteilungen</span>
-			<span class="muted small">Push und Mail</span>
-			<ChevronRight size={18} class="chevron" />
-		</a>
-		<a class="item" href="/profil/einladen">
-			<UserPlus size={20} />
-			<span>Freunde einladen</span>
-			<span></span>
-			<ChevronRight size={18} class="chevron" />
-		</a>
-		<div class="item static">
-			<SunMoon size={20} />
-			<span>Erscheinungsbild</span>
-			<span></span>
-			<ThemeToggle theme={data.theme} />
-		</div>
-		<details class="more">
-			<summary class="item">
-				<Settings2 size={20} />
-				<span>Profil und Privatsphäre</span>
-				<span class="muted small">Name, GPS, Chat</span>
-				<ChevronRight size={18} class="chevron" />
-			</summary>
-			<form
-				method="POST"
-				class="edit"
-				use:enhance={() =>
-					async ({ update }) =>
-						update({ reset: false })}
-			>
-				<label>
-					Name
-					<input type="text" name="name" value={p.name} required />
-				</label>
-				<p class="muted small">{p.email}</p>
-				<label class="check">
-					<input type="checkbox" name="feedbackDefault" checked={p.feedbackDefault} />
-					Feedback zu meinen Fotos ist standardmässig willkommen
-				</label>
-				<label class="check">
-					<input type="checkbox" name="showGps" checked={p.showGps} />
-					Aufnahmeort (GPS) meiner Fotos anderen zeigen
-				</label>
-				<label>
-					Meine Chatnachrichten löschen nach
-					<select name="chatRetentionDays" style="width: auto">
-						{#each data.chat.options as d (d)}
-							<option value={d} selected={data.chat.ownDays === d}>{retentionLabel(d)}</option>
-						{/each}
-					</select>
-					<span class="muted small">
-						Höchstens {retentionLabel(data.chat.options.at(-1) ?? 14)} (Vorgabe der Admins). Kürzer gilt
-						auch für deine bisherigen Nachrichten.
-					</span>
-				</label>
-				{#if form?.error}<p class="error">{form.error}</p>{/if}
-				<div class="row">
-					<button class="btn accent">Speichern</button>
-					{#if form?.saved}<span class="muted small">Gespeichert</span>{/if}
+			<!-- Bilanz und Kameras -->
+			<section class="tile stats-tile">
+				<div class="stats">
+					<span><span class="muted">Fotos</span><strong>{data.stats.photos}</strong></span>
+					<span><span class="muted">Tagessiege</span><strong>{data.stats.dayWins}</strong></span>
+					<span><span class="muted">Wochenfotos</span><strong>{data.stats.weekWins}</strong></span>
 				</div>
-			</form>
-		</details>
-		{#if canInstall}
-			<button class="item" onclick={() => (showInstall = !showInstall)} aria-expanded={showInstall}>
-				<Smartphone size={20} />
-				<span>Als App installieren</span>
-				<span></span>
-				<ChevronRight size={18} class="chevron" />
-			</button>
-			{#if showInstall}
-				<div id="installieren" class="install">
-					<p class="muted small">
-						Mit Fotocomp auf dem Home-Bildschirm startest du schneller, siehst die Fotos ohne
-						Browserleiste und bekommst Push-Mitteilungen.
-					</p>
-					<InstallGuide />
+				{#if data.cameras.length}
+					<div class="cameras">
+						<span class="muted small">Meine Kameras</span>
+						{#each data.cameras as camera (camera.name)}
+							<span class="camera">
+								<span class="camera-name">{camera.name}</span>
+								<span class="track">
+									<span class="bar" style="width: {(camera.photos / maxCamera) * 100}%"></span>
+								</span>
+								<span class="muted">{camera.photos}</span>
+							</span>
+						{/each}
+					</div>
+				{/if}
+			</section>
+
+			{#if data.highlights.length}
+				<p class="section">
+					<span>Meine Highlights</span>
+					<a class="link" href="/person/{p.id}">Alle ›</a>
+				</p>
+				<div class="highlights">
+					{#each data.highlights as h (h.id)}
+						<a href="/foto/{h.id}" aria-label={h.badge === 'week' ? 'Wochenfoto' : 'Highlight'}>
+							<img src={photoSrc(h.id, 480)} alt="" loading="lazy" />
+							{#if h.badge}<span class="award"><Award size={14} /></span>{/if}
+						</a>
+					{/each}
 				</div>
 			{/if}
-		{/if}
-	</div>
+		</div>
 
-	<div class="tile list">
-		<a class="item" href="/willkommen">
-			<CircleHelp size={20} />
-			<span>So funktioniert Fotocomp</span>
-			<span></span>
-			<ChevronRight size={18} class="chevron" />
-		</a>
-		<a class="item" href="/chat/hilfe">
-			<LifeBuoy size={20} />
-			<span>Hilfe und Fragen</span>
-			<span class="muted small">Admins fragen</span>
-			<ChevronRight size={18} class="chevron" />
-		</a>
-		{#if data.isAdmin}
-			<a class="item" href="/admin">
-				<Shield size={20} />
-				<span>Admin</span>
-				<span class="muted small">Benutzer, Themen, Updates</span>
-				<ChevronRight size={18} class="chevron" />
-			</a>
-		{/if}
-	</div>
+		<div class="col">
+			<p class="section"><span>Einstellungen</span></p>
+			<!-- Einstellungen als Liste: jede Zeile ist als Ganzes klickbar -->
+			<div class="tile list">
+				{#if data.viewingAs}
+					<button class="item back" onclick={backToMe}>
+						<Undo2 size={20} />
+						<span>Zurück zu meinem Konto</span>
+						<span></span>
+						<ChevronRight size={18} class="chevron" />
+					</button>
+				{/if}
+				<a class="item" href="/profil/mitteilungen">
+					<Bell size={20} />
+					<span>Mitteilungen</span>
+					<span class="muted small">Push und Mail</span>
+					<ChevronRight size={18} class="chevron" />
+				</a>
+				<a class="item" href="/profil/einladen">
+					<UserPlus size={20} />
+					<span>Freunde einladen</span>
+					<span></span>
+					<ChevronRight size={18} class="chevron" />
+				</a>
+				<div class="item static">
+					<SunMoon size={20} />
+					<span>Erscheinungsbild</span>
+					<span></span>
+					<ThemeToggle theme={data.theme} />
+				</div>
+				<details class="more">
+					<summary class="item">
+						<Settings2 size={20} />
+						<span>Profil und Privatsphäre</span>
+						<span class="muted small">Name, GPS, Chat</span>
+						<ChevronRight size={18} class="chevron" />
+					</summary>
+					<form
+						method="POST"
+						class="edit"
+						use:enhance={() =>
+							async ({ update }) =>
+								update({ reset: false })}
+					>
+						<label>
+							Name
+							<input type="text" name="name" value={p.name} required />
+						</label>
+						<p class="muted small">{p.email}</p>
+						<label class="check">
+							<input type="checkbox" name="feedbackDefault" checked={p.feedbackDefault} />
+							Feedback zu meinen Fotos ist standardmässig willkommen
+						</label>
+						<label class="check">
+							<input type="checkbox" name="showGps" checked={p.showGps} />
+							Aufnahmeort (GPS) meiner Fotos anderen zeigen
+						</label>
+						<label>
+							Meine Chatnachrichten löschen nach
+							<select name="chatRetentionDays" style="width: auto">
+								{#each data.chat.options as d (d)}
+									<option value={d} selected={data.chat.ownDays === d}>{retentionLabel(d)}</option>
+								{/each}
+							</select>
+							<span class="muted small">
+								Höchstens {retentionLabel(data.chat.options.at(-1) ?? 14)} (Vorgabe der Admins). Kürzer
+								gilt auch für deine bisherigen Nachrichten.
+							</span>
+						</label>
+						{#if form?.error}<p class="error">{form.error}</p>{/if}
+						<div class="row">
+							<button class="btn accent">Speichern</button>
+							{#if form?.saved}<span class="muted small">Gespeichert</span>{/if}
+						</div>
+					</form>
+				</details>
+				{#if canInstall}
+					<button
+						class="item"
+						onclick={() => (showInstall = !showInstall)}
+						aria-expanded={showInstall}
+					>
+						<Smartphone size={20} />
+						<span>Als App installieren</span>
+						<span></span>
+						<ChevronRight size={18} class="chevron" />
+					</button>
+					{#if showInstall}
+						<div id="installieren" class="install">
+							<p class="muted small">
+								Mit Fotocomp auf dem Home-Bildschirm startest du schneller, siehst die Fotos ohne
+								Browserleiste und bekommst Push-Mitteilungen.
+							</p>
+							<InstallGuide />
+						</div>
+					{/if}
+				{/if}
+			</div>
 
-	<!-- Als Beispielperson: Abmelden würde auch das eigene Konto abmelden -->
-	{#if !data.viewingAs}
-		<form method="POST" action="/abmelden">
-			<button class="logout">Abmelden</button>
-		</form>
-	{/if}
+			<div class="tile list">
+				<a class="item" href="/willkommen">
+					<CircleHelp size={20} />
+					<span>So funktioniert Fotocomp</span>
+					<span></span>
+					<ChevronRight size={18} class="chevron" />
+				</a>
+				<a class="item" href="/chat/hilfe">
+					<LifeBuoy size={20} />
+					<span>Hilfe und Fragen</span>
+					<span class="muted small">Admins fragen</span>
+					<ChevronRight size={18} class="chevron" />
+				</a>
+				{#if data.isAdmin}
+					<a class="item" href="/admin">
+						<Shield size={20} />
+						<span>Admin</span>
+						<span class="muted small">Benutzer, Themen, Updates</span>
+						<ChevronRight size={18} class="chevron" />
+					</a>
+				{/if}
+			</div>
+
+			<!-- Als Beispielperson: Abmelden würde auch das eigene Konto abmelden -->
+			{#if !data.viewingAs}
+				<form method="POST" action="/abmelden">
+					<button class="logout">Abmelden</button>
+				</form>
+			{/if}
+		</div>
+	</div>
 </div>
 
 <style>
@@ -488,5 +499,28 @@
 	.back {
 		color: var(--ok);
 		font-weight: 600;
+	}
+
+	.cols,
+	.col {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+		min-width: 0;
+	}
+
+	/* Computer: zwei Spalten */
+	@media (min-width: 721px) {
+		.cols {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+			align-items: start;
+			gap: 32px;
+		}
+
+		/* «Einstellungen» auf der Höhe des Profilkopfs */
+		.col:last-child > .section:first-child {
+			padding-top: 8px;
+		}
 	}
 </style>
