@@ -104,7 +104,7 @@
 	</a>
 {/if}
 
-<div class="page narrow heute" class:with-hero={data.hero}>
+<div class="page heute" class:with-hero={data.hero}>
 	{#if !data.hero}
 		<header class="title">
 			<p class="muted small">{data.day}</p>
@@ -121,121 +121,132 @@
 			<div><a class="btn accent" href="/themen">Zu den Themen</a></div>
 		</div>
 	{:else}
-		<!-- Heute zu tun -->
-		<h2 class="section">Heute zu tun</h2>
-		<section class="tile todo">
-			<p class="todo-head">
-				<span class:done={!data.openTotal}>
-					{#if !data.openTotal}<Check size={18} strokeWidth={2.4} />{/if}
-					{data.headline}
-				</span>
-				{#if data.remaining}<span class="muted">{data.remaining}</span>{/if}
-			</p>
-			{#if rows.length}
-				<ul>
-					{#each rows as { task, theme, who } (`${theme.id}:${task.kind}`)}
-						<li class:finished={task.done}>
-							<span class="what">
-								<a class="theme" href="/themen/{theme.id}">{theme.title}</a>
-								{#if task.kind === 'upload' && who}
-									<span class="who">
-										<span class="faces" aria-hidden="true">
-											{#each who.done.slice(0, 4) as person (person.id)}
-												<Avatar name={person.name} id={person.id} size={28} />
-											{/each}
-											{#each { length: Math.max(0, Math.min(4, who.total - 1) - who.done.length) }, i (i)}
-												<span class="empty-face"></span>
-											{/each}
-										</span>
-										<span class="muted small">
-											{who.done.length + (who.mine ? 1 : 0)} von {who.total}{who.mine
-												? ''
-												: ' · du fehlst noch'}
-										</span>
+		<!-- Am Computer zwei Spalten: links die Aufgaben, rechts Woche und Neuigkeiten -->
+		<div class="cols">
+			<div class="col">
+				<!-- Heute zu tun -->
+				<h2 class="section">Heute zu tun</h2>
+				<section class="tile todo">
+					<p class="todo-head">
+						<span class:done={!data.openTotal}>
+							{#if !data.openTotal}<Check size={18} strokeWidth={2.4} />{/if}
+							{data.headline}
+						</span>
+						{#if data.remaining}<span class="muted">{data.remaining}</span>{/if}
+					</p>
+					{#if rows.length}
+						<ul>
+							{#each rows as { task, theme, who } (`${theme.id}:${task.kind}`)}
+								<li class:finished={task.done}>
+									<span class="what">
+										<a class="theme" href="/themen/{theme.id}">{theme.title}</a>
+										{#if task.kind === 'upload' && who}
+											<span class="who">
+												<span class="faces" aria-hidden="true">
+													{#each who.done.slice(0, 4) as person (person.id)}
+														<Avatar name={person.name} id={person.id} size={28} />
+													{/each}
+													{#each { length: Math.max(0, Math.min(4, who.total - 1) - who.done.length) }, i (i)}
+														<span class="empty-face"></span>
+													{/each}
+												</span>
+												<span class="muted small">
+													{who.done.length + (who.mine ? 1 : 0)} von {who.total}{who.mine
+														? ''
+														: ' · du fehlst noch'}
+												</span>
+											</span>
+										{:else}
+											<span class="muted small">{task.title} · {task.detail}</span>
+										{/if}
 									</span>
-								{:else}
-									<span class="muted small">{task.title} · {task.detail}</span>
-								{/if}
+									{#if task.done}
+										<a class="go done" href={task.href} aria-label="{task.title}: {theme.title}">
+											<Check size={18} strokeWidth={2.4} />
+										</a>
+									{:else}
+										<a class="go" href={task.href}>
+											{#if task.kind === 'upload'}<Upload size={16} strokeWidth={2.2} />{/if}
+											{action[task.kind]}
+										</a>
+									{/if}
+								</li>
+							{/each}
+						</ul>
+					{/if}
+				</section>
+			</div>
+
+			<div class="col">
+				<!-- Eigene Bilanz der Woche -->
+				<section class="tile week">
+					<p class="week-head">
+						<span>Diese Woche</span>
+						<span class="muted">{weekRange}</span>
+					</p>
+					<div class="stats">
+						<span><span class="muted">Fotos</span><strong>{data.week.photos}</strong></span>
+						<span><span class="muted">Tagessiege</span><strong>{data.week.wins}</strong></span>
+						<span>
+							<span class="muted">Ø Sterne</span>
+							<strong>{data.week.average === null ? '–' : fmt(data.week.average)}</strong>
+						</span>
+					</div>
+					<div
+						class="bars"
+						role="img"
+						aria-label="Deine Fotos dieser Woche, Höhe nach Sterneschnitt"
+					>
+						{#each data.week.days as d (d.day)}
+							<span class="bar" class:is-today={d.isToday} class:future={d.future}>
+								<span
+									class="fill"
+									class:on={d.value !== null}
+									style="height: {d.value === null ? 4 : Math.max(12, (d.value / 5) * 62)}px"
+								></span>
+								<span class="label">{d.label}</span>
 							</span>
-							{#if task.done}
-								<a class="go done" href={task.href} aria-label="{task.title}: {theme.title}">
-									<Check size={18} strokeWidth={2.4} />
-								</a>
-							{:else}
-								<a class="go" href={task.href}>
-									{#if task.kind === 'upload'}<Upload size={16} strokeWidth={2.2} />{/if}
-									{action[task.kind]}
-								</a>
-							{/if}
-						</li>
-					{/each}
-				</ul>
-			{/if}
-		</section>
+						{/each}
+					</div>
+				</section>
 
-		<!-- Eigene Bilanz der Woche -->
-		<section class="tile week">
-			<p class="week-head">
-				<span>Diese Woche</span>
-				<span class="muted">{weekRange}</span>
-			</p>
-			<div class="stats">
-				<span><span class="muted">Fotos</span><strong>{data.week.photos}</strong></span>
-				<span><span class="muted">Tagessiege</span><strong>{data.week.wins}</strong></span>
-				<span>
-					<span class="muted">Ø Sterne</span>
-					<strong>{data.week.average === null ? '–' : fmt(data.week.average)}</strong>
-				</span>
-			</div>
-			<div class="bars" role="img" aria-label="Deine Fotos dieser Woche, Höhe nach Sterneschnitt">
-				{#each data.week.days as d (d.day)}
-					<span class="bar" class:is-today={d.isToday} class:future={d.future}>
-						<span
-							class="fill"
-							class:on={d.value !== null}
-							style="height: {d.value === null ? 4 : Math.max(12, (d.value / 5) * 62)}px"
-						></span>
-						<span class="label">{d.label}</span>
-					</span>
-				{/each}
-			</div>
-		</section>
+				<!-- Neu für dich -->
+				{#if news.length}
+					<h2 class="section">Neu für dich</h2>
+					<div class="news">
+						{#each news as item (item.key)}
+							<a class="tile item" href={item.href} onclick={() => opened(item.key)}>
+								{#if item.photoId}
+									<img class="thumb" src={photoSrc(item.photoId, 480)} alt="" loading="lazy" />
+								{:else}
+									<span class="thumb" aria-hidden="true"></span>
+								{/if}
+								<span class="text">
+									<span class="item-title">{item.title}</span>
+									<span class="muted small line">{item.text}</span>
+									<span class="muted tiny">{item.when} · {item.theme}</span>
+								</span>
+								{#if item.isNew}<span class="dot" title="Neu"></span>{/if}
+							</a>
+						{/each}
+					</div>
+				{/if}
 
-		<!-- Neu für dich -->
-		{#if news.length}
-			<h2 class="section">Neu für dich</h2>
-			<div class="news">
-				{#each news as item (item.key)}
-					<a class="tile item" href={item.href} onclick={() => opened(item.key)}>
-						{#if item.photoId}
-							<img class="thumb" src={photoSrc(item.photoId, 480)} alt="" loading="lazy" />
-						{:else}
-							<span class="thumb" aria-hidden="true"></span>
-						{/if}
-						<span class="text">
-							<span class="item-title">{item.title}</span>
-							<span class="muted small line">{item.text}</span>
-							<span class="muted tiny">{item.when} · {item.theme}</span>
-						</span>
-						{#if item.isNew}<span class="dot" title="Neu"></span>{/if}
-					</a>
-				{/each}
+				{#if quiet.length}
+					<div class="tile quiet">
+						{#each quiet as g (g.theme.id)}
+							<a href="/themen/{g.theme.id}">
+								<span>{g.theme.title}</span>
+								<span class="muted small">
+									{g.upcoming ? `startet ${g.upcoming}` : 'nichts zu tun'}
+								</span>
+								<ChevronRight size={16} class="chevron" />
+							</a>
+						{/each}
+					</div>
+				{/if}
 			</div>
-		{/if}
-
-		{#if quiet.length}
-			<div class="tile quiet">
-				{#each quiet as g (g.theme.id)}
-					<a href="/themen/{g.theme.id}">
-						<span>{g.theme.title}</span>
-						<span class="muted small">
-							{g.upcoming ? `startet ${g.upcoming}` : 'nichts zu tun'}
-						</span>
-						<ChevronRight size={16} class="chevron" />
-					</a>
-				{/each}
-			</div>
-		{/if}
+		</div>
 	{/if}
 </div>
 
@@ -335,6 +346,14 @@
 
 	/* ---------------------------------------------------------- Inhalt */
 	.heute {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+		min-width: 0;
+	}
+
+	.cols,
+	.col {
 		display: flex;
 		flex-direction: column;
 		gap: 12px;
@@ -631,5 +650,20 @@
 	.quiet a :global(.chevron) {
 		margin-left: auto;
 		color: var(--muted);
+	}
+
+	/* Computer: Titelbild über die ganze Breite, Inhalt in zwei Spalten */
+	@media (min-width: 721px) {
+		.hero {
+			max-width: calc(var(--page) - 2 * var(--gutter));
+			height: 420px;
+		}
+
+		.cols {
+			display: grid;
+			grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+			align-items: start;
+			gap: 24px;
+		}
 	}
 </style>

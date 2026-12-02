@@ -87,88 +87,95 @@
 	</div>
 </div>
 
-<div class="page narrow thema">
-	<!-- Mitmachen bzw. Aufgaben -->
-	{#if data.phase.kind === 'ended'}
-		<p class="tile muted">Dieses Thema ist beendet. Die Fotos bleiben hier zu sehen.</p>
-	{:else if !data.isMine}
-		<form method="POST" action="?/join" class="tile join" use:enhance>
-			<span>
-				<strong>Mach mit!</strong>
-				<span class="muted small">
-					{data.phase.kind === 'upcoming'
-						? `Das Thema startet am ${formatDay(theme.startDate)}.`
-						: 'Jeden Tag ein Foto zum Thema, am Abend wird bewertet.'}
-				</span>
-			</span>
-			<button class="go">Mitmachen</button>
-		</form>
-	{:else if data.tasks.length}
-		<section class="tile tasks">
-			{#each data.tasks as task (task.kind)}
-				<div class="task" class:finished={task.done}>
-					<p class="task-head">
-						<span>{label[task.kind]}</span>
-						<span class="muted">{task.detail}</span>
-					</p>
-					<div class="task-row">
-						{#if task.kind === 'upload' && data.who}
-							<span class="who">
-								<span class="faces" aria-hidden="true">
-									{#each data.who.done.slice(0, 4) as person (person.id)}
-										<Avatar name={person.name} id={person.id} size={28} />
-									{/each}
-									{#each { length: Math.max(0, Math.min(4, data.who.total - 1) - data.who.done.length) }, i (i)}
-										<span class="empty-face"></span>
-									{/each}
-								</span>
-								<span class="muted small">
-									{data.who.done.length + (data.who.mine ? 1 : 0)} von {data.who.total}{data.who
-										.mine
-										? ''
-										: ' · du fehlst'}
-								</span>
-							</span>
-						{:else}
-							<span class="muted small">{task.title}</span>
-						{/if}
-						{#if task.done}
-							<a class="go done" href={task.href} aria-label={task.title}>
-								<Check size={18} strokeWidth={2.4} />
-							</a>
-						{:else}
-							<a class="go" href={task.href}>
-								{#if task.kind === 'upload'}<Upload size={16} strokeWidth={2.2} />{/if}
-								{action[task.kind]}
-							</a>
-						{/if}
-					</div>
-				</div>
-			{/each}
-		</section>
-	{:else if data.phase.kind === 'upcoming'}
-		<p class="tile muted">Das Thema startet am {formatDay(theme.startDate)}. Du bist dabei!</p>
-	{/if}
+<div class="page thema">
+	<!-- Am Computer: links Aufgaben und Links, rechts das Siegertreppchen -->
+	<div class="top" class:split={!!data.gallery.highlight}>
+		<div class="col">
+			<!-- Mitmachen bzw. Aufgaben -->
+			{#if data.phase.kind === 'ended'}
+				<p class="tile muted">Dieses Thema ist beendet. Die Fotos bleiben hier zu sehen.</p>
+			{:else if !data.isMine}
+				<form method="POST" action="?/join" class="tile join" use:enhance>
+					<span>
+						<strong>Mach mit!</strong>
+						<span class="muted small">
+							{data.phase.kind === 'upcoming'
+								? `Das Thema startet am ${formatDay(theme.startDate)}.`
+								: 'Jeden Tag ein Foto zum Thema, am Abend wird bewertet.'}
+						</span>
+					</span>
+					<button class="go">Mitmachen</button>
+				</form>
+			{:else if data.tasks.length}
+				<section class="tile tasks">
+					{#each data.tasks as task (task.kind)}
+						<div class="task" class:finished={task.done}>
+							<p class="task-head">
+								<span>{label[task.kind]}</span>
+								<span class="muted">{task.detail}</span>
+							</p>
+							<div class="task-row">
+								{#if task.kind === 'upload' && data.who}
+									<span class="who">
+										<span class="faces" aria-hidden="true">
+											{#each data.who.done.slice(0, 4) as person (person.id)}
+												<Avatar name={person.name} id={person.id} size={28} />
+											{/each}
+											{#each { length: Math.max(0, Math.min(4, data.who.total - 1) - data.who.done.length) }, i (i)}
+												<span class="empty-face"></span>
+											{/each}
+										</span>
+										<span class="muted small">
+											{data.who.done.length + (data.who.mine ? 1 : 0)} von {data.who.total}{data.who
+												.mine
+												? ''
+												: ' · du fehlst'}
+										</span>
+									</span>
+								{:else}
+									<span class="muted small">{task.title}</span>
+								{/if}
+								{#if task.done}
+									<a class="go done" href={task.href} aria-label={task.title}>
+										<Check size={18} strokeWidth={2.4} />
+									</a>
+								{:else}
+									<a class="go" href={task.href}>
+										{#if task.kind === 'upload'}<Upload size={16} strokeWidth={2.2} />{/if}
+										{action[task.kind]}
+									</a>
+								{/if}
+							</div>
+						</div>
+					{/each}
+				</section>
+			{:else if data.phase.kind === 'upcoming'}
+				<p class="tile muted">Das Thema startet am {formatDay(theme.startDate)}. Du bist dabei!</p>
+			{/if}
 
-	<nav class="chips" aria-label="Mehr zum Thema">
-		{#each chips as chip (chip.href)}
-			<a href={chip.href}>
-				{chip.text}{#if chip.dot}<span class="dot"></span>{/if}
-			</a>
-		{/each}
-	</nav>
+			<nav class="chips" aria-label="Mehr zum Thema">
+				{#each chips as chip (chip.href)}
+					<a href={chip.href}>
+						{chip.text}{#if chip.dot}<span class="dot"></span>{/if}
+					</a>
+				{/each}
+			</nav>
+		</div>
 
-	<!-- Das Neueste zuerst: Siegertreppchen -->
-	{#if data.gallery.highlight}
-		{@const h = data.gallery.highlight}
-		<p class="section">
-			<span>{h.title}</span>
-			<span class="muted small">{h.subtitle}</span>
-		</p>
-		<section class="tile podium">
-			<Podium photos={h.photos} />
-		</section>
-	{/if}
+		<!-- Das Neueste zuerst: Siegertreppchen -->
+		{#if data.gallery.highlight}
+				{@const h = data.gallery.highlight}
+			<div class="col">
+				<p class="section">
+					<span>{h.title}</span>
+					<span class="muted small">{h.subtitle}</span>
+				</p>
+				<section class="tile podium">
+					<Podium photos={h.photos} />
+				</section>
+			</div>
+		{/if}
+	</div>
 
 	{#if data.gallery.days.length}
 		<p class="section">
@@ -472,5 +479,36 @@
 		font-size: 14px;
 		font-weight: 600;
 		cursor: pointer;
+	}
+
+	.top,
+	.col {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+		min-width: 0;
+	}
+
+	/* Computer: Titelbild über die ganze Breite, oben zwei Spalten */
+	@media (min-width: 721px) {
+		.hero {
+			max-width: calc(var(--page) - 2 * var(--gutter));
+		}
+
+		.top.split {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+			align-items: start;
+			gap: 24px;
+		}
+
+		.top:not(.split) {
+			max-width: 640px;
+		}
+
+		/* Treppchen-Titel auf der Höhe der Aufgaben */
+		.top.split .col:last-child > .section:first-child {
+			padding-top: 0;
+		}
 	}
 </style>

@@ -45,6 +45,12 @@
 		gap: 6px;
 	}
 
+	@media (min-width: 721px) {
+		.grid {
+			grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+		}
+	}
+
 	@media (max-width: 480px) {
 		.grid {
 			grid-template-columns: repeat(3, 1fr);
