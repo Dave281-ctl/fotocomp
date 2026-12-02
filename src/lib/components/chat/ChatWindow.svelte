@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
+	import { backTarget, goBack } from '#lib/back.svelte.ts';
 	import {
 		Bell,
 		BellOff,
@@ -35,6 +36,8 @@
 		me: { id: number; isAdmin: boolean };
 	}
 	let props: Props = $props();
+	// Zurück dorthin, wo man den Chat geöffnet hat (sonst zur Chatliste)
+	const back = $derived(backTarget({ href: '/chat', label: 'Chat' }));
 	// Der Verlauf lebt hier weiter (Echtzeit, Nachladen) – Startwerte aus den Props
 	// svelte-ignore state_referenced_locally
 	let messages = $state<ChatMessage[]>(props.initial);
@@ -53,6 +56,8 @@
 	let muteMenu = $state(false);
 	let error = $state('');
 	let scroller: HTMLDivElement;
+	/** Abstand vom unteren Ende des Verlaufs (für «unten festhalten» bei Grössenänderung) */
+	let fromBottom = 0;
 	let composer = $state<ReturnType<typeof ChatComposer>>();
 
 	const EMOJIS =
@@ -136,14 +141,47 @@
 			document.documentElement.style.setProperty('--kb', `${kb}px`);
 		};
 		vv?.addEventListener('resize', onResize);
+
+		// Ändert der Verlauf seine Höhe (Tastatur auf/zu, Menü unten weg), bleibt der Abstand
+		// zum unteren Ende gleich – die unterste sichtbare Nachricht rutscht nicht weg.
+		let height = scroller.clientHeight;
+		const keepBottom = new ResizeObserver(() => {
+			if (scroller.clientHeight === height) return;
+			height = scroller.clientHeight;
+			scroller.scrollTop = scroller.scrollHeight - scroller.clientHeight - fromBottom;
+		});
+		keepBottom.observe(scroller);
+
+		// iPhone: Die Seite hinter dem Chat darf sich nicht verschieben (sonst ist mit offener
+		// Tastatur plötzlich alles schwarz). Wischen nur dort, wo wirklich etwas scrollt.
+		const onTouchMove = (e: TouchEvent) => {
+			for (let el = e.target as HTMLElement | null; el; el = el.parentElement) {
+				if (el === document.body) break;
+				const y = getComputedStyle(el).overflowY;
+				if ((y === 'auto' || y === 'scroll') && el.scrollHeight > el.clientHeight) return;
+			}
+			e.preventDefault();
+		};
+		document.addEventListener('touchmove', onTouchMove, { passive: false });
 		return () => {
+			document.removeEventListener('touchmove', onTouchMove);
 			off();
 			setOpenChat(null);
 			document.removeEventListener('visibilitychange', onVisible);
 			vv?.removeEventListener('resize', onResize);
+			keepBottom.disconnect();
 			document.documentElement.style.removeProperty('--kb');
+			delete document.documentElement.dataset.typing;
 		};
 	});
+
+	// Handy: Solange das Eingabefeld aktiv ist (Tastatur offen), verschwindet das Menü unten
+	function typing(on: boolean, e: FocusEvent) {
+		const bottom = e.currentTarget as HTMLElement;
+		if (!on && bottom.contains(e.relatedTarget as Node | null)) return;
+		if (on) document.documentElement.dataset.typing = '';
+		else delete document.documentElement.dataset.typing;
+	}
 
 	let loadingOlder = $state(false);
 	async function loadOlder() {
@@ -291,9 +329,16 @@
 	);
 </script>
 
-<div class="chat" data-no-pull>
+<div class="chat" data-no-pull data-chat-window>
 	<header class="row">
-		<a class="back" href="/chat" aria-label="Zurück zur Chatliste"><ChevronLeft size={22} /></a>
+		<a
+			class="back"
+			href={back.href}
+			onclick={(e) => goBack(e, back)}
+			aria-label="Zurück: {back.label}"
+		>
+			<ChevronLeft size={22} />
+		</a>
 		{#if props.header.person}
 			<Avatar name={props.header.person.name} id={props.header.person.id} size={36} />
 		{:else}
@@ -368,7 +413,10 @@
 	<div
 		class="scroller"
 		bind:this={scroller}
-		onscroll={() => scroller.scrollTop < 80 && loadOlder()}
+		onscroll={() => {
+			fromBottom = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
+			if (scroller.scrollTop < 80) loadOlder();
+		}}
 	>
 		<div class="inner">
 			<p class="retention">
@@ -412,7 +460,7 @@
 		</div>
 	</div>
 
-	<div class="bottom">
+	<div class="bottom" onfocusin={(e) => typing(true, e)} onfocusout={(e) => typing(false, e)}>
 		{#if error}<p class="error">{error}</p>{/if}
 		{#if props.write}
 			<ChatComposer
@@ -520,7 +568,7 @@
 	.chat {
 		position: fixed;
 		z-index: 10;
-		top: var(--nav-h);
+		top: var(--header-h);
 		bottom: 0;
 		left: 0;
 		right: 0;
@@ -529,9 +577,32 @@
 		background: var(--bg);
 	}
 
+	/* Computer: das Fenster steht rechts neben der Chatliste (siehe chat/+layout.svelte) */
+	@media (min-width: 721px) {
+		:global(.conv) > .chat {
+			position: relative;
+			inset: auto;
+			z-index: auto;
+			height: 100%;
+			overflow: hidden;
+			border: 1px solid var(--line);
+			border-radius: var(--radius);
+		}
+
+		/* Die Liste ist daneben sichtbar, «zurück» braucht es nicht */
+		:global(.conv) > .chat .back {
+			display: none;
+		}
+	}
+
 	@media (max-width: 720px) {
 		.chat {
-			bottom: max(calc(var(--nav-h) + env(safe-area-inset-bottom)), var(--kb, 0px));
+			bottom: max(var(--tabbar-space), var(--kb, 0px));
+		}
+
+		/* Beim Schreiben ist das Menü weg: das Fenster reicht bis an die Tastatur */
+		:global(html[data-typing]) .chat {
+			bottom: var(--kb, 0px);
 		}
 	}
 
@@ -554,8 +625,10 @@
 
 	.back {
 		display: grid;
-		margin-left: -6px;
-		padding: 4px;
+		place-items: center;
+		width: 44px;
+		height: 44px;
+		margin-left: -14px;
 		color: var(--muted);
 	}
 

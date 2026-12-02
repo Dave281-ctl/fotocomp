@@ -1,4 +1,5 @@
 <script lang="ts">
+	import BackLink from '#lib/components/BackLink.svelte';
 	import ThemeForm from '#lib/components/ThemeForm.svelte';
 	import type { PageProps } from './$types';
 
@@ -9,6 +10,7 @@
 
 <div class="page narrow stack" style="--gap: 32px">
 	<div class="stack" style="--gap: 6px">
+		<BackLink href="/themen/{data.theme.id}" label={data.theme.title} />
 		<p class="eyebrow">Thema bearbeiten</p>
 		<h1>{data.theme.title}</h1>
 	</div>

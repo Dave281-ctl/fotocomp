@@ -1,4 +1,5 @@
 <script lang="ts">
+	import BackLink from '#lib/components/BackLink.svelte';
 	import { enhance } from '$app/forms';
 	import { Copy, MessageCircle, Share2 } from '@lucide/svelte';
 	import type { PageProps } from './$types';
@@ -38,7 +39,7 @@
 
 <div class="page narrow stack" style="--gap: 40px">
 	<div class="stack" style="--gap: 6px">
-		<a class="eyebrow" href="/profil">← Profil</a>
+		<BackLink href="/profil" label="Profil" />
 		<h1>Freunde einladen</h1>
 		<p class="muted">
 			Je mehr mitmachen, desto mehr Freude. Jede Einladung gilt 14 Tage und einmalig.

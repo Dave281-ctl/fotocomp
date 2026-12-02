@@ -1,14 +1,21 @@
 <script lang="ts">
+	import '@fontsource-variable/manrope';
 	import '@fontsource-variable/inter';
 	import '../app.css';
 	import Nav from '#lib/components/Nav.svelte';
+	import PortraitOnly from '#lib/components/PortraitOnly.svelte';
 	import PullToRefresh from '#lib/components/PullToRefresh.svelte';
 	import PushPrompt from '#lib/components/PushPrompt.svelte';
+	import StatusBar from '#lib/components/StatusBar.svelte';
 	import { onMount } from 'svelte';
 	import { startLive } from '#lib/chat-live.svelte.ts';
+	import { trackBack } from '#lib/back.svelte.ts';
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
+
+	// Zurück-Knöpfe: merken, woher man auf jede Seite kam
+	trackBack();
 
 	// Echtzeit für den Chat und den Zähler im Menü
 	onMount(() => {
@@ -21,16 +28,13 @@
 </svelte:head>
 
 {#if data.user}
-	<Nav
-		user={data.user}
-		theme={data.theme}
-		themesHref={data.themesHref}
-		openTasks={data.openTasks}
-		viewingAs={data.viewingAs}
-	/>
+	<Nav user={data.user} openTasks={data.openTasks} viewingAs={data.viewingAs} />
+	<StatusBar />
 	<PullToRefresh />
 	{#if data.pushKey}<PushPrompt pushKey={data.pushKey} />{/if}
 {/if}
+
+<PortraitOnly />
 
 <main class:with-nav={data.user}>
 	{@render children()}
@@ -80,7 +84,7 @@
 
 	@media (max-width: 720px) {
 		main.with-nav {
-			padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom));
+			padding-bottom: var(--tabbar-space);
 		}
 	}
 </style>

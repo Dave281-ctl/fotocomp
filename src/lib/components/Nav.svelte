@@ -3,19 +3,13 @@
 	import { House, Images, Layers, MessageCircle, Shield, UserRound } from '@lucide/svelte';
 	import { live } from '#lib/chat-live.svelte.ts';
 	import Avatar from './Avatar.svelte';
-	import ThemeToggle from './ThemeToggle.svelte';
-	import logoMark from './logo-mark.svg?raw';
 
 	let {
 		user,
-		theme,
-		themesHref = '/themen',
 		openTasks = 0,
 		viewingAs = null
 	}: {
 		user: { name: string; role: string };
-		theme: 'dark' | 'light';
-		themesHref?: string;
 		/** Offene Aufgaben (Zähler bei «Heute») */
 		openTasks?: number;
 		/** «Als Beispielperson ansehen»: Profil zeigt diese Person (hinterlegt) */
@@ -29,9 +23,9 @@
 
 	const items = $derived([
 		{ href: '/', label: 'Heute', icon: House },
-		{ href: themesHref, label: 'Themen', icon: Layers, section: '/themen' },
-		{ href: '/chat', label: 'Chat', icon: MessageCircle },
+		{ href: '/themen', label: 'Themen', icon: Layers },
 		{ href: '/galerie', label: 'Galerie', icon: Images },
+		{ href: '/chat', label: 'Chat', icon: MessageCircle },
 		{
 			href: '/profil',
 			label: viewingAs ? viewingAs.name.split(' ')[0] : 'Profil',
@@ -45,21 +39,24 @@
 
 	const isActive = (href: string) =>
 		href === '/' ? page.url.pathname === '/' : page.url.pathname.startsWith(href);
-	const activeItem = (item: { href: string; section?: string }) =>
-		isActive(item.section ?? item.href);
+	const activeItem = (item: { href: string }) => isActive(item.href);
+
+	/**
+	 * Seiten mit grossem Titelbild steuern die Kopfzeile am Handy über `header`:
+	 * «overlay» = liegt auf dem Bild (Heute), «hidden» = eigene Kopfzeile (Thema).
+	 */
+	const overlay = $derived(page.data.header === 'overlay');
+	const hidden = $derived(page.data.header === 'hidden');
 </script>
 
-<header>
-	<a class="brand" href="/">
-		<!-- eslint-disable-next-line svelte/no-at-html-tags -- eigenes, statisches Logo -->
-		<span class="mark" aria-hidden="true">{@html logoMark}</span>
-		Fotocomp
-	</a>
+<header class="app-header" class:overlay class:hidden>
+	<a class="brand" href="/" aria-label="Fotocomp, zu Heute">fotocomp<span class="dot">.</span></a>
 	<nav>
 		{#each items as item (item.href)}
 			<a
 				href={item.href}
 				class:active={activeItem(item)}
+				aria-current={activeItem(item) ? 'page' : undefined}
 				class:desktop-only={'desktopOnly' in item}
 				class:as-other={item.href === '/profil' && !!viewingAs}
 				title={item.href === '/profil' && viewingAs
@@ -70,7 +67,7 @@
 					{#if item.href === '/profil' && viewingAs}
 						<Avatar name={viewingAs.name} id={viewingAs.id} size={22} />
 					{:else}
-						<item.icon size={20} strokeWidth={1.6} />
+						<item.icon size={22} strokeWidth={activeItem(item) ? 2.2 : 1.8} />
 					{/if}
 					{#if badge(item.href)}
 						<span
@@ -85,7 +82,6 @@
 			</a>
 		{/each}
 	</nav>
-	<div class="theme"><ThemeToggle {theme} /></div>
 </header>
 
 <style>
@@ -103,27 +99,17 @@
 		-webkit-backdrop-filter: blur(16px);
 	}
 
+	/* Logo «fotocomp.» mit Punkt in der Akzentfarbe */
 	.brand {
-		font-weight: 600;
-		letter-spacing: 0.16em;
-		text-transform: uppercase;
-		font-size: 13px;
 		margin-right: auto;
-		display: flex;
-		align-items: center;
-		gap: 10px;
+		font-family: var(--font-logo);
+		font-size: 17px;
+		font-weight: 700;
+		letter-spacing: -0.03em;
 	}
 
-	.mark {
-		display: grid;
-		width: 22px;
-		height: 22px;
-		color: var(--text);
-	}
-
-	.mark :global(svg) {
-		width: 100%;
-		height: 100%;
+	.dot {
+		color: var(--accent);
 	}
 
 	nav {
@@ -139,6 +125,7 @@
 		border-radius: 999px;
 		color: var(--muted);
 		font-size: 14px;
+		font-weight: 600;
 		transition: color 0.15s;
 	}
 
@@ -149,13 +136,13 @@
 
 	nav a.active {
 		background: var(--surface);
+		font-weight: 700;
 	}
 
 	nav a :global(svg) {
 		display: none;
 	}
 
-	/* Mobil: Navigation als Leiste unten */
 	.icon {
 		position: relative;
 		display: grid;
@@ -163,17 +150,17 @@
 
 	.count {
 		position: absolute;
-		top: -6px;
+		top: -4px;
 		right: -10px;
-		min-width: 17px;
-		height: 17px;
+		min-width: 16px;
+		height: 16px;
 		padding: 0 4px;
 		border-radius: 999px;
 		background: var(--accent);
 		color: var(--accent-text);
 		font-size: 10px;
-		font-weight: 700;
-		line-height: 17px;
+		font-weight: 800;
+		line-height: 16px;
 		text-align: center;
 	}
 
@@ -185,17 +172,19 @@
 		box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ok) 60%, transparent);
 	}
 
-	/* Computer: ohne Symbole – der Zähler steht dann nach dem Wort statt darüber */
+	/* Desktop: Zähler neben dem Text statt über dem Symbol */
 	@media (min-width: 721px) {
+		.count {
+			position: static;
+			margin-left: 2px;
+		}
+
 		.icon {
 			order: 1;
 		}
-
-		.count {
-			position: static;
-		}
 	}
 
+	/* Handy: Navigation als schwebende Insel unten */
 	@media (max-width: 720px) {
 		.desktop-only {
 			display: none !important;
@@ -203,37 +192,68 @@
 
 		/* backdrop-filter würde die fixierte Leiste unten an den Header binden */
 		header {
-			justify-content: space-between;
 			position: static;
+			height: var(--header-h);
+			padding-top: var(--safe-top);
 			backdrop-filter: none;
 			-webkit-backdrop-filter: none;
 			background: var(--bg);
 		}
 
+		header.hidden {
+			display: none;
+		}
+
+		header.overlay {
+			position: absolute;
+			left: 0;
+			right: 0;
+			background: none;
+			color: #fff;
+			text-shadow: 0 1px 8px rgb(0 0 0 / 0.45);
+			/* Nur Logo und Menü sind antippbar, der Rest gehört dem Titelbild darunter */
+			pointer-events: none;
+		}
+
+		header.overlay > * {
+			pointer-events: auto;
+		}
+
 		nav {
 			position: fixed;
 			z-index: 30;
-			left: 0;
-			right: 0;
-			bottom: 0;
-			justify-content: space-around;
+			left: 16px;
+			right: 16px;
+			bottom: var(--tabbar-bottom);
+			max-width: 480px;
+			margin: 0 auto;
+			height: 64px;
+			padding: 0 6px;
+			display: grid;
+			grid-template-columns: repeat(5, minmax(0, 1fr));
+			align-items: center;
 			gap: 0;
-			padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
-			background: color-mix(in srgb, var(--bg) 90%, transparent);
-			backdrop-filter: blur(16px);
-			-webkit-backdrop-filter: blur(16px);
-			border-top: 1px solid var(--line);
+			border-radius: 999px;
+			background: var(--tabbar-bg);
+			backdrop-filter: blur(20px);
+			-webkit-backdrop-filter: blur(20px);
+			border: 1px solid var(--tabbar-edge);
+			box-shadow: var(--tabbar-shadow);
 		}
 
 		nav a {
 			flex-direction: column;
+			justify-content: center;
 			gap: 2px;
-			padding: 6px 10px;
+			height: 52px;
+			padding: 0;
 			font-size: 11px;
+			font-weight: 600;
 		}
 
 		nav a.active {
-			background: none;
+			background: var(--tabbar-active);
+			font-weight: 700;
 		}
 
 		nav a :global(svg) {

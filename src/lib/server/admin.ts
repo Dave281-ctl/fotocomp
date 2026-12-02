@@ -1,6 +1,7 @@
 import { rm } from 'node:fs/promises';
 import path from 'node:path';
 import { and, count, eq, ne } from 'drizzle-orm';
+import { deleteAvatars } from './avatars.ts';
 import { config } from './config.ts';
 import { db } from './db.ts';
 import { deletePhoto } from './photos.ts';
@@ -32,6 +33,7 @@ export async function deleteUser(user: User) {
 	const own = await db.select().from(photos).where(eq(photos.userId, user.id));
 	for (const photo of own) await deletePhoto(photo);
 	await db.delete(users).where(eq(users.id, user.id));
+	await deleteAvatars([user.id]);
 	await rm(path.resolve(config.dataDir, 'photos', 'originals', user.folder), {
 		recursive: true,
 		force: true

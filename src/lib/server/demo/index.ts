@@ -9,6 +9,7 @@ import { and, count, eq, inArray, or } from 'drizzle-orm';
 import { adminRetention, expiresAt } from '../../chat-rules.ts';
 import { addDays, at, gameDay } from '../../schedule.ts';
 import { directChat, helpChat, themeChat } from '../chat.ts';
+import { deleteAvatars } from '../avatars.ts';
 import { config } from '../config.ts';
 import { db } from '../db.ts';
 import { UserError } from '../errors.ts';
@@ -374,7 +375,10 @@ export async function removeDemo(check = true) {
 	}
 	// Themen und Personen; alles Weitere (Fotos, Stimmen, Chats …) folgt automatisch
 	if (demoThemes.length) await db.delete(themes).where(inArray(themes.id, demoThemes));
-	if (demoUsers.length) await db.delete(users).where(inArray(users.id, demoUsers));
+	if (demoUsers.length) {
+		await db.delete(users).where(inArray(users.id, demoUsers));
+		await deleteAvatars(demoUsers);
+	}
 }
 
 export async function startRemoving() {

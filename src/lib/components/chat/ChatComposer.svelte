@@ -152,7 +152,15 @@
 			}}
 			onclick={updateQuery}
 			{onkeydown}></textarea>
-		<button class="send" onclick={send} disabled={!text.trim() || sending} aria-label="Senden">
+		<!-- mousedown abfangen: Das Feld behält den Fokus, die Tastatur bleibt offen und
+		     nichts verschiebt sich – so trifft schon der erste Tipp auf «Senden» -->
+		<button
+			class="send"
+			onmousedown={(e) => e.preventDefault()}
+			onclick={send}
+			disabled={!text.trim() || sending}
+			aria-label="Senden"
+		>
 			<SendHorizontal size={20} />
 		</button>
 	</div>

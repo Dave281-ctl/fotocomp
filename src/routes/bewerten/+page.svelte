@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { invalidate } from '$app/navigation';
 	import { CircleCheck } from '@lucide/svelte';
+	import BackLink from '#lib/components/BackLink.svelte';
 	import Lightbox from '#lib/components/Lightbox.svelte';
 	import PhotoFeed from '#lib/components/PhotoFeed.svelte';
 	import { formatDay, formatTime } from '#lib/schedule.ts';
@@ -48,6 +49,7 @@
 
 <div class="page stack" style="--gap: 28px">
 	<header class="stack" style="--gap: 8px">
+		<BackLink href="/" label="Heute" />
 		<p class="eyebrow">Heute Abend</p>
 		<h1>Fotos bewerten</h1>
 		{#if sections.length}
@@ -123,7 +125,7 @@
 
 	.section-head {
 		position: sticky;
-		top: var(--nav-h);
+		top: var(--header-h);
 		z-index: 5;
 		display: flex;
 		flex-wrap: wrap;
@@ -139,7 +141,7 @@
 
 	@media (max-width: 720px) {
 		.section-head {
-			top: 0;
+			top: var(--safe-top);
 		}
 	}
 
