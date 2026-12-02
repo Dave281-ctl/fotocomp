@@ -1,7 +1,7 @@
 import { fail } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
 import { userRetentionOptions } from '#lib/chat-rules.ts';
-import { deleteAvatars, saveAvatar } from '#lib/server/avatars.ts';
+import { avatarOriginal, cropAvatar, deleteAvatars, saveAvatar } from '#lib/server/avatars.ts';
 import { applyUserRetention, retentionFor } from '#lib/server/chat.ts';
 import { db } from '#lib/server/db.ts';
 import { UserError } from '#lib/server/errors.ts';
@@ -22,6 +22,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 		since: u.createdAt,
 		chat: { options: userRetentionOptions(adminDays), ownDays },
 		isAdmin: u.role === 'admin',
+		avatarOriginal: await avatarOriginal(u.id),
 		profile: {
 			id: u.id,
 			name: u.name,
@@ -63,6 +64,22 @@ export const actions: Actions = {
 		if (!(file instanceof File)) return fail(400, { avatarError: 'Bitte ein Bild auswählen.' });
 		try {
 			await saveAvatar(locals.user!.id, file);
+		} catch (e) {
+			if (e instanceof UserError) return fail(e.status, { avatarError: e.message });
+			throw e;
+		}
+	},
+
+	/** Ausschnitt des Profilbilds neu wählen (Werte in Pixeln der Kopie des Originals) */
+	cropAvatar: async ({ request, locals }) => {
+		const form = await request.formData();
+		const crop = {
+			left: Number(form.get('left')),
+			top: Number(form.get('top')),
+			size: Number(form.get('size'))
+		};
+		try {
+			await cropAvatar(locals.user!.id, crop);
 		} catch (e) {
 			if (e instanceof UserError) return fail(e.status, { avatarError: e.message });
 			throw e;

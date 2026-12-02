@@ -16,6 +16,7 @@
 		UserPlus
 	} from '@lucide/svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
+	import AvatarCropper from '#lib/components/AvatarCropper.svelte';
 	import InstallGuide from '#lib/components/InstallGuide.svelte';
 	import { retentionLabel } from '#lib/chat-rules.ts';
 	import ThemeToggle from '#lib/components/ThemeToggle.svelte';
@@ -50,6 +51,8 @@
 	let uploading = $state(false);
 	let uploadFailed = $state(false);
 	const hasAvatar = $derived(!!data.avatars[p.id]);
+	// Ausschnitt wählen: gleich nach dem Hochladen und später über «Ausschnitt anpassen»
+	let cropping = $state(false);
 
 	const since = $derived(
 		new Intl.DateTimeFormat('de-CH', { month: 'short', year: 'numeric' }).format(
@@ -87,6 +90,7 @@
 							// Verbindung weg oder Datei zu gross: auf der Seite bleiben
 							if (result.type === 'error') uploadFailed = true;
 							else await update();
+							if (result.type === 'success' && data.avatarOriginal) cropping = true;
 							avatarForm.reset();
 							uploading = false;
 						};
@@ -115,9 +119,16 @@
 					{#if uploading}
 						<span class="muted small" role="status">Profilbild wird hochgeladen …</span>
 					{:else if hasAvatar}
-						<form method="POST" action="?/removeAvatar" use:enhance>
-							<button class="remove">Profilbild entfernen</button>
-						</form>
+						<span class="avatar-actions">
+							{#if data.avatarOriginal}
+								<button class="remove" onclick={() => (cropping = true)}>
+									Ausschnitt anpassen
+								</button>
+							{/if}
+							<form method="POST" action="?/removeAvatar" use:enhance>
+								<button class="remove">Profilbild entfernen</button>
+							</form>
+						</span>
 					{/if}
 					{#if uploadFailed || form?.avatarError}
 						<span class="error" role="alert">
@@ -128,6 +139,17 @@
 					{/if}
 				</span>
 			</section>
+
+			{#if cropping && data.avatarOriginal}
+				<AvatarCropper
+					src="/profilbild/original?v={data.avatars[p.id]}"
+					width={data.avatarOriginal.width}
+					height={data.avatarOriginal.height}
+					crop={data.avatarOriginal}
+					action="?/cropAvatar"
+					onclose={() => (cropping = false)}
+				/>
+			{/if}
 
 			<!-- Bilanz und Kameras -->
 			<section class="tile stats-tile">
@@ -371,6 +393,12 @@
 		font: inherit;
 		font-size: 13px;
 		cursor: pointer;
+	}
+
+	.avatar-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0 16px;
 	}
 
 	.me-text {
