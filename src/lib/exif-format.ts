@@ -9,8 +9,11 @@ export function cameraName({ make, model }: PhotoExif): string | undefined {
 		: model;
 }
 
-export const formatExposure = (t: number) => (t >= 1 ? `${t} s` : `1/${Math.round(1 / t)} s`);
-export const formatAperture = (f: number) => `ƒ/${f}`;
+/** Kameras speichern Werte oft ungenau (1.7799999…): auf eine Nachkommastelle runden. */
+const oneDecimal = (n: number) => Number(n.toFixed(1)).toString();
+export const formatExposure = (t: number) =>
+	t >= 1 ? `${oneDecimal(t)} s` : `1/${Math.round(1 / t)} s`;
+export const formatAperture = (f: number) => `ƒ/${oneDecimal(f)}`;
 export const formatFocal = (mm: number) => `${Math.round(mm)} mm`;
 
 export function formatTaken(takenAt: string | undefined): string | null {

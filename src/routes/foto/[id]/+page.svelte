@@ -676,6 +676,9 @@
 		font-size: 18px;
 		font-weight: 700;
 		white-space: nowrap;
+		/* Lange Werte nie in die Nachbarspalte schreiben */
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 
 	.section {
