@@ -1,5 +1,6 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { currentAccess, parseAccess, selectablePeople } from '#lib/server/theme-access.ts';
+import { pushInvitationsSoon } from '#lib/server/invitations.ts';
 import { now } from '#lib/server/time.ts';
 import {
 	canManageTheme,
@@ -34,6 +35,7 @@ export const actions: Actions = {
 		const problem = message ?? picked?.error;
 		if (problem) return fail(400, { values, access: picked?.access, error: problem });
 		await updateTheme(theme, values, now(), picked?.access);
+		pushInvitationsSoon(now());
 		redirect(303, `/themen/${theme.id}`);
 	}
 };

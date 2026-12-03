@@ -1,17 +1,20 @@
 /** Einladungen zu Themen «nur für Einzelne»: annehmen oder ablehnen. */
-import { and, eq, isNull, sql } from 'drizzle-orm';
-import { isThemeOpen, rhythmLabel } from '../schedule.ts';
+import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
+import { isQuietHour } from '../notify.ts';
+import { isThemeOpen, rhythmLabel, zurichParts } from '../schedule.ts';
 import type { ThemeInvitation } from '../types.ts';
 import { db } from './db.ts';
-import { themeAccess, themeMembers, themes, users } from './schema.ts';
+import { sendPush, usersWithPush } from './push.ts';
+import { notificationsSent, themeAccess, themeMembers, themes, users } from './schema.ts';
 import { joinTheme } from './themes.ts';
 
-const pending = (userId: number) =>
+/** Noch offene Einladungen (Abfrage auf `themeAccess` mit `themes`). */
+const open = () =>
 	and(
-		eq(themeAccess.userId, userId),
 		isNull(themeAccess.answer),
 		eq(themes.restricted, true),
-		sql`not exists (select 1 from ${themeMembers} where ${themeMembers.themeId} = ${themes.id} and ${themeMembers.userId} = ${userId} and ${themeMembers.leftAt} is null)`
+		sql`not exists (select 1 from ${themeMembers} where ${themeMembers.themeId} = ${themes.id} and ${themeMembers.userId} = ${themeAccess.userId} and ${themeMembers.leftAt} is null)`
 	);
 
 /** Noch nicht beantwortete Einladungen zu laufenden oder geplanten Themen. */
@@ -21,7 +24,7 @@ export async function pendingInvitations(userId: number, t: Date): Promise<Theme
 		.from(themeAccess)
 		.innerJoin(themes, eq(themeAccess.themeId, themes.id))
 		.leftJoin(users, eq(themes.createdBy, users.id))
-		.where(pending(userId))
+		.where(and(eq(themeAccess.userId, userId), open()))
 		.orderBy(themes.id);
 	return rows
 		.filter(({ theme }) => isThemeOpen(theme, t))
@@ -43,4 +46,43 @@ export async function answerInvitation(themeId: number, userId: number, accept: 
 	if (!row) return false;
 	if (accept) await joinTheme(themeId, userId);
 	return true;
+}
+
+/**
+ * Push an neu Eingeladene, einmal pro Person und Thema. Läuft gleich nach dem
+ * Speichern und regelmässig in jobs.ts: So kommt während der Nachtruhe Verpasstes am Morgen.
+ */
+export async function pushInvitations(t: Date) {
+	if (isQuietHour(zurichParts(t).hour)) return;
+	const inviter = alias(users, 'inviter');
+	const rows = await db
+		.select({ userId: themeAccess.userId, theme: themes, by: inviter.name })
+		.from(themeAccess)
+		.innerJoin(themes, eq(themeAccess.themeId, themes.id))
+		.innerJoin(users, eq(themeAccess.userId, users.id))
+		.leftJoin(inviter, eq(themes.createdBy, inviter.id))
+		.where(and(open(), eq(users.disabled, false), isNotNull(users.onboardedAt)));
+	const invited = rows.filter(({ theme }) => isThemeOpen(theme, t));
+	const withPush = await usersWithPush([...new Set(invited.map((r) => r.userId))]);
+	for (const { userId, theme, by } of invited) {
+		if (!withPush.has(userId)) continue;
+		const key = `push:invite:${theme.id}:${userId}`;
+		const claimed = await db
+			.insert(notificationsSent)
+			.values({ key, sentAt: t })
+			.onConflictDoNothing()
+			.returning({ key: notificationsSent.key });
+		if (claimed.length === 0) continue;
+		await sendPush(userId, {
+			title: by ? `${by} lädt dich ein` : 'Du bist eingeladen',
+			body: `${theme.title} · ${rhythmLabel(theme.rhythm)}`,
+			url: '/',
+			tag: `einladung-${theme.id}`
+		}).catch((e) => console.error('Push:', e));
+	}
+}
+
+/** Im Hintergrund senden: Das Speichern eines Themas wartet nicht darauf. */
+export function pushInvitationsSoon(t: Date) {
+	void pushInvitations(t).catch((e) => console.error('Einladungen:', e));
 }

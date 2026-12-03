@@ -8,7 +8,15 @@
  */
 import { and, eq, inArray, isNull, notInArray, or, sql, type SQL } from 'drizzle-orm';
 import { db } from './db.ts';
-import { themeAccess, themeMembers, themes, users, type Theme, type User } from './schema.ts';
+import {
+	notificationsSent,
+	themeAccess,
+	themeMembers,
+	themes,
+	users,
+	type Theme,
+	type User
+} from './schema.ts';
 
 /** Bedingung für Abfragen auf `themes`: nur was diese Person sehen darf. */
 export function visibleThemes(userId: number): SQL {
@@ -102,6 +110,21 @@ export async function saveAccess(
 	const wanted = [...access.people, ...(creatorId === null ? [] : [creatorId])];
 	const existing = await tx.select({ id: users.id }).from(users).where(inArray(users.id, wanted));
 	const ids = existing.map((u) => u.id);
+	// Wer abgewählt ist und später wieder eingeladen wird, bekommt nochmals eine Mitteilung
+	const removed = (
+		await tx
+			.select({ id: themeAccess.userId })
+			.from(themeAccess)
+			.where(eq(themeAccess.themeId, themeId))
+	).filter((r) => !ids.includes(r.id));
+	if (removed.length) {
+		await tx.delete(notificationsSent).where(
+			inArray(
+				notificationsSent.key,
+				removed.map((r) => `push:invite:${themeId}:${r.id}`)
+			)
+		);
+	}
 	// Antworten auf frühere Einladungen bleiben erhalten; nur neue Personen werden eingeladen
 	await tx
 		.delete(themeAccess)

@@ -89,11 +89,15 @@
 			</section>
 		{/each}
 
-		<p class="end muted small">
-			{overall.total && overall.rated === overall.total
-				? 'Alles bewertet, danke! Die Namen siehst du nach der Enthüllung.'
-				: 'Die Namen siehst du nach der Enthüllung.'}
-		</p>
+		<footer class="end">
+			<p class="muted small">
+				{overall.total && overall.rated === overall.total
+					? 'Alles bewertet, danke! Die Namen siehst du nach der Enthüllung.'
+					: 'Die Namen siehst du nach der Enthüllung.'}
+			</p>
+			<!-- Am Ende der Fotos: nicht alles wieder hochscrollen müssen -->
+			<a class="btn" href="/">Zurück zur Startseite</a>
+		</footer>
 		<Lightbox photos={all} bind:index voting onrate={rate} />
 	{/if}
 
@@ -168,6 +172,9 @@
 	}
 
 	.end {
+		display: grid;
+		justify-items: center;
+		gap: 20px;
 		text-align: center;
 	}
 

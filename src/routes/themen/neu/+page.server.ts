@@ -3,6 +3,7 @@ import { gameDay } from '#lib/schedule.ts';
 import { db } from '#lib/server/db.ts';
 import { themes } from '#lib/server/schema.ts';
 import { parseAccess, saveAccess, selectablePeople } from '#lib/server/theme-access.ts';
+import { pushInvitationsSoon } from '#lib/server/invitations.ts';
 import { now } from '#lib/server/time.ts';
 import { canCreateTheme, joinTheme, parseThemeForm } from '#lib/server/themes.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -36,6 +37,7 @@ export const actions: Actions = {
 		});
 		// Wer ein Thema erstellt, macht automatisch mit.
 		await joinTheme(theme.id, user.id);
+		pushInvitationsSoon(now());
 		redirect(303, `/themen/${theme.id}`);
 	}
 };

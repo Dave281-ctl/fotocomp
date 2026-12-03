@@ -45,6 +45,7 @@ import { config } from './config.ts';
 import { db } from './db.ts';
 import { getParticipation } from './feedback.ts';
 import { getWinners } from './gallery.ts';
+import { pushInvitations } from './invitations.ts';
 import { sendMail } from './mail.ts';
 import { findPhoto } from './photos.ts';
 import { sendPush, usersWithPush } from './push.ts';
@@ -76,7 +77,10 @@ let purgeTimer: ReturnType<typeof setInterval> | undefined;
 
 export function startJobs() {
 	if (timer) return;
-	const run = () => runNotifications(now()).catch((e) => console.error('Benachrichtigungen:', e));
+	const run = async () => {
+		await runNotifications(now()).catch((e) => console.error('Benachrichtigungen:', e));
+		await pushInvitations(now()).catch((e) => console.error('Einladungen:', e));
+	};
 	timer = setInterval(run, INTERVAL);
 	setTimeout(run, 10_000).unref();
 	// Abgelaufene Chatnachrichten endgültig löschen
