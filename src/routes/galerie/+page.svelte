@@ -2,7 +2,7 @@
 	import { Award, Star } from '@lucide/svelte';
 	import { snapshot } from '$app/navigation';
 	import { photoSrc, photoSrcset } from '#lib/media.ts';
-	import { addDays, formatShortDay } from '#lib/schedule.ts';
+	import { addDays, formatShortDay, winLabel } from '#lib/schedule.ts';
 	import { WOW_MIN_STARS } from '#lib/wow.ts';
 	import type { PageProps } from './$types';
 
@@ -101,7 +101,7 @@
 			{#if hero.badge}
 				<span class="award">
 					<Award size={14} />
-					{hero.badge === 'week' ? 'Wochenfoto' : 'Tagessieg'}
+					{hero.badge === 'week' ? 'Wochenfoto' : winLabel(hero.rhythm)}
 				</span>
 			{/if}
 			<span class="hero-caption">
@@ -126,7 +126,7 @@
 						style="aspect-ratio: {photo.width} / {photo.height}"
 						href="/foto/{photo.id}"
 						aria-label="Foto von {photo.userName}{photo.badge
-							? `, ${photo.badge === 'week' ? 'Wochenfoto' : 'Tagessieg'}`
+							? `, ${photo.badge === 'week' ? 'Wochenfoto' : winLabel(photo.rhythm)}`
 							: `, ${photo.average?.toFixed(1)} Sterne`}"
 					>
 						<img src={photoSrc(photo.id, 1200)} alt="" loading="lazy" />

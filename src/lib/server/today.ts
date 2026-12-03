@@ -4,7 +4,14 @@
  * Liest nur vorhandene Daten.
  */
 import { and, eq, gte, inArray, lte } from 'drizzle-orm';
-import { addDays, gameDay, isoWeekday, lastRevealedDay, type Day } from '../schedule.ts';
+import {
+	addDays,
+	gameDay,
+	isoWeekday,
+	lastRevealedDay,
+	type Day,
+	type Rhythm
+} from '../schedule.ts';
 import { db } from './db.ts';
 import { decorate, getDayPhotos, photoColumns } from './gallery.ts';
 import { photos, users, type Theme } from './schema.ts';
@@ -13,6 +20,7 @@ import { listMembers } from './themes.ts';
 export interface HeroPhoto {
 	photoId: number;
 	themeTitle: string;
+	rhythm: Rhythm;
 	userName: string;
 	userId: number;
 	day: Day;
@@ -35,6 +43,7 @@ export async function latestWin(themes: Theme[], viewerId: number, now: Date) {
 			return {
 				photoId: winner.id,
 				themeTitle: theme.title,
+				rhythm: theme.rhythm,
 				userName: winner.userName,
 				userId: winner.userId,
 				day,

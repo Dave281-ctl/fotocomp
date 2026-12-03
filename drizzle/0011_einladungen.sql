@@ -1,0 +1,1 @@
+ALTER TABLE "theme_access" ADD COLUMN "answer" text;

@@ -1,8 +1,23 @@
 import { error } from '@sveltejs/kit';
 import { and, count, eq, isNull } from 'drizzle-orm';
-import { isThemeOpen, themePhase } from '../schedule.ts';
+import { RHYTHMS, gameDay, isThemeOpen, themePhase, type Rhythm } from '../schedule.ts';
 import { db } from './db.ts';
-import { photos, themeMembers, themes, users, type Theme, type User } from './schema.ts';
+import {
+	photos,
+	themeAccess,
+	themeMembers,
+	themes,
+	users,
+	type Theme,
+	type User
+} from './schema.ts';
+import {
+	canSeeTheme,
+	isAllowed,
+	saveAccess,
+	visibleThemes,
+	type AccessInput
+} from './theme-access.ts';
 import { getSettings } from './settings.ts';
 import { now } from './time.ts';
 
@@ -14,7 +29,7 @@ export async function getMemberships(userId: number): Promise<Membership[]> {
 		.select({ member: themeMembers, theme: themes })
 		.from(themeMembers)
 		.innerJoin(themes, eq(themeMembers.themeId, themes.id))
-		.where(and(eq(themeMembers.userId, userId), isNull(themeMembers.leftAt)))
+		.where(and(eq(themeMembers.userId, userId), isNull(themeMembers.leftAt), visibleThemes(userId)))
 		.orderBy(themes.startDate, themes.id);
 	const t = now();
 	return rows.filter((r) => isThemeOpen(r.theme, t));
@@ -32,7 +47,7 @@ export async function getMembership(userId: number, themeId: number) {
  */
 export async function getPhase(theme: Theme, t: Date) {
 	const phase = themePhase(theme, t);
-	if (phase.kind !== 'voting') return phase;
+	if (phase.kind !== 'voting' || theme.rhythm !== 'daily') return phase;
 	const [{ n }] = await db
 		.select({ n: count() })
 		.from(photos)
@@ -40,11 +55,47 @@ export async function getPhase(theme: Theme, t: Date) {
 	return n === 0 ? themePhase(theme, t, true) : phase;
 }
 
-export async function getTheme(id: number): Promise<Theme> {
+/** Gibt es schon Fotos? Dann lässt sich der Rhythmus nicht mehr ändern. */
+export async function hasPhotos(themeId: number) {
+	const [row] = await db
+		.select({ id: photos.id })
+		.from(photos)
+		.where(eq(photos.themeId, themeId))
+		.limit(1);
+	return !!row;
+}
+
+/**
+ * Speichert ein bearbeitetes Thema. Verschiebt ein neues Enddatum den Rundentag
+ * der laufenden Runde, ziehen die schon hochgeladenen Fotos mit.
+ */
+export async function updateTheme(theme: Theme, values: ThemeInput, t: Date, access?: AccessInput) {
+	const before = themePhase(theme, t);
+	const after = themePhase({ ...theme, ...values }, t);
+	await db.transaction(async (tx) => {
+		await tx.update(themes).set(values).where(eq(themes.id, theme.id));
+		if (access) await saveAccess(tx, theme.id, theme.createdBy, access);
+		if (
+			values.rhythm !== 'daily' &&
+			before.kind === 'upload' &&
+			after.kind === 'upload' &&
+			before.day !== after.day &&
+			before.day >= gameDay(t)
+		) {
+			await tx
+				.update(photos)
+				.set({ day: after.day })
+				.where(and(eq(photos.themeId, theme.id), eq(photos.day, before.day)));
+		}
+	});
+}
+
+/** Lädt ein Thema – 404, wenn es nicht existiert oder die Person es nicht sehen darf. */
+export async function getTheme(id: number, viewer: User): Promise<Theme> {
 	const [theme] = Number.isInteger(id)
 		? await db.select().from(themes).where(eq(themes.id, id))
 		: [];
-	if (!theme) error(404, 'Thema nicht gefunden');
+	if (!theme || !(await canSeeTheme(theme.id, viewer))) error(404, 'Thema nicht gefunden');
 	return theme;
 }
 
@@ -88,9 +139,14 @@ export function canManageTheme(user: User, theme: Theme) {
 	return user.role === 'admin' || theme.createdBy === user.id;
 }
 
-/** Beitreten. Andere Themen bleiben bestehen; doppeltes Beitreten wird ignoriert. */
+/** Beitreten (nur wer zugelassen ist). Andere Themen bleiben bestehen; doppeltes Beitreten wird ignoriert. */
 export async function joinTheme(themeId: number, userId: number) {
+	if (!(await isAllowed(themeId, userId))) return;
 	await db.insert(themeMembers).values({ themeId, userId }).onConflictDoNothing();
+	await db
+		.update(themeAccess)
+		.set({ answer: 'accepted' })
+		.where(and(eq(themeAccess.themeId, themeId), eq(themeAccess.userId, userId)));
 }
 
 export async function leaveTheme(themeId: number, userId: number) {
@@ -127,6 +183,7 @@ export interface ThemeInput {
 	description: string;
 	startDate: string;
 	endDate: string | null;
+	rhythm: Rhythm;
 	weeklyVoteDay: number | null;
 	feedbackDay: number | null;
 	feedbackTime: string | null;
@@ -143,13 +200,16 @@ export function parseThemeForm(
 	form: FormData
 ): { values: ThemeInput; error?: undefined } | { values: ThemeInput; error: string } {
 	const recurring = form.get('mode') === 'recurring';
+	const rhythm = RHYTHMS.find((r) => r === form.get('rhythm')) ?? 'daily';
 	const values: ThemeInput = {
 		title: String(form.get('title') ?? '').trim(),
 		description: String(form.get('description') ?? '').trim(),
 		startDate: String(form.get('startDate') ?? ''),
 		endDate: recurring ? null : String(form.get('endDate') ?? '') || null,
-		weeklyVoteDay: optionalDay(form.get('weeklyVoteDay')),
-		feedbackDay: optionalDay(form.get('feedbackDay')),
+		rhythm,
+		// Wochenbewertung nur bei täglichen Themen; Feedback-Runden (sieben Tage) nicht bei monatlichen
+		weeklyVoteDay: rhythm === 'daily' ? optionalDay(form.get('weeklyVoteDay')) : null,
+		feedbackDay: rhythm === 'monthly' ? null : optionalDay(form.get('feedbackDay')),
 		feedbackTime: String(form.get('feedbackTime') ?? '') || null,
 		feedbackHours: Math.min(168, Math.max(1, Number(form.get('feedbackHours')) || 24))
 	};

@@ -27,7 +27,7 @@
 		megapixels
 	} from '#lib/exif-format.ts';
 	import { photoSrc, photoSrcset } from '#lib/media.ts';
-	import { formatDay } from '#lib/schedule.ts';
+	import { formatRound, winLabel } from '#lib/schedule.ts';
 	import { swipe } from '#lib/swipe.ts';
 	import type { PageProps } from './$types';
 
@@ -195,13 +195,16 @@
 						<span class="name">Anonym</span>
 					{/if}
 					<span class="muted small">
-						<a href="/themen/{data.theme.id}">{data.theme.title}</a> · {formatDay(data.day)}
+						<a href="/themen/{data.theme.id}">{data.theme.title}</a> · {formatRound(
+							photo.rhythm,
+							data.day
+						)}
 					</span>
 				</span>
 				{#if photo.badge}
 					<span class="award">
 						<Award size={14} />
-						{photo.badge === 'week' ? 'Wochenfoto' : 'Tagessieg'}
+						{photo.badge === 'week' ? 'Wochenfoto' : winLabel(photo.rhythm)}
 					</span>
 				{/if}
 			</section>
@@ -209,7 +212,7 @@
 			<!-- Bewertung: während der Bewertung anonym die eigenen Sterne, danach das Resultat -->
 			{#if data.canVote}
 				<section class="tile rate">
-					<span class="muted small">Deine Bewertung · Namen werden um 05:00 Uhr enthüllt</span>
+					<span class="muted small">Deine Bewertung · Enthüllung: {data.revealText}</span>
 					<Stars value={photo.myStars} size={30} onrate={rate} />
 				</section>
 			{:else if data.revealed && photo.votes}
@@ -221,7 +224,7 @@
 					<span><span class="muted">Rang</span><strong>{photo.rank}.</strong></span>
 				</section>
 			{:else if !photo.userName}
-				<p class="muted small">Der Name wird um 05:00 Uhr enthüllt.</p>
+				<p class="muted small">Der Name wird enthüllt: {data.revealText}.</p>
 			{/if}
 
 			<!-- Aufnahme -->

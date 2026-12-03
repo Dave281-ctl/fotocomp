@@ -4,7 +4,15 @@
 	import SubHeader from '#lib/components/SubHeader.svelte';
 	import Uploader from '#lib/components/Uploader.svelte';
 	import { photoSrc, photoSrcset } from '#lib/media.ts';
-	import { DAY_START_HOUR, VOTING_START_HOUR, formatDay, formatTime } from '#lib/schedule.ts';
+	import {
+		DAY_START_HOUR,
+		addDays,
+		revealDelay,
+		VOTING_START_HOUR,
+		formatDay,
+		formatRound,
+		formatTime
+	} from '#lib/schedule.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -18,14 +26,14 @@
 <div class="page narrow stack" style="--gap: 32px">
 	<SubHeader
 		theme={data.theme}
-		eyebrow={phase.kind === 'upload' ? formatDay(phase.day) : undefined}
+		eyebrow={phase.kind === 'upload' ? formatRound(data.theme.rhythm, phase.day) : undefined}
 		title="Foto hochladen"
 	/>
 
 	{#if phase.kind !== 'upload'}
 		<p class="notice">
 			{#if phase.kind === 'voting'}
-				Der Upload für heute ist vorbei – jetzt wird bewertet.
+				Der Upload ist vorbei – jetzt wird bewertet.
 				<a href="/bewerten#thema-{data.theme.id}"><u>Zur Bewertung</u></a>
 			{:else if phase.kind === 'weekly'}
 				Heute ist Wochenbewertung, es gibt keinen Tages-Upload.
@@ -41,7 +49,11 @@
 		<ol class="timeline">
 			<li class="now">
 				<strong>
-					{phase.early ? 'Jetzt bis morgen' : 'Jetzt bis'}
+					{#if data.theme.rhythm !== 'daily'}
+						Jetzt bis {formatDay(phase.day)},
+					{:else}
+						{phase.early ? 'Jetzt bis morgen' : 'Jetzt bis'}
+					{/if}
 					{formatTime(phase.endsAt)} Uhr
 				</strong>
 				<span>
@@ -50,11 +62,19 @@
 				</span>
 			</li>
 			<li>
-				<strong>{pad(VOTING_START_HOUR)} – {pad(DAY_START_HOUR)} Uhr</strong>
-				<span>Alle bewerten die Fotos des Tages mit 1–5 Sternen, ohne Namen.</span>
+				<strong>
+					{data.theme.rhythm === 'monthly'
+						? 'Danach drei Tage lang'
+						: `${pad(VOTING_START_HOUR)} – ${pad(DAY_START_HOUR)} Uhr`}
+				</strong>
+				<span>Alle bewerten die Fotos mit 1–5 Sternen, ohne Namen.</span>
 			</li>
 			<li>
-				<strong>{pad(DAY_START_HOUR)} Uhr</strong>
+				<strong>
+					{data.theme.rhythm === 'monthly'
+						? `${formatDay(addDays(phase.day, revealDelay('monthly')))}, ${pad(DAY_START_HOUR)} Uhr`
+						: `${pad(DAY_START_HOUR)} Uhr`}
+				</strong>
 				<span>Resultat und Namen werden enthüllt.</span>
 			</li>
 		</ol>
@@ -74,7 +94,7 @@
 						src={photoSrc(data.myPhoto.id)}
 						srcset={photoSrcset(data.myPhoto.id)}
 						sizes="(max-width: 720px) 100vw, 720px"
-						alt="Dein Foto des Tages"
+						alt="Dein Foto"
 					/>
 				</figure>
 				<div class="row" style="--gap: 6px">

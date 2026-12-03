@@ -7,10 +7,13 @@ import {
 	formatWhen,
 	at,
 	gameDay,
+	isReminderDay,
 	isRevealed,
 	isoWeekday,
 	lastRevealedDay,
 	lastWeeklyVoteDay,
+	openVoting,
+	roundDay,
 	themePhase,
 	type ThemeSchedule
 } from './schedule.ts';
@@ -203,5 +206,81 @@ describe('Fristen und Zeitpunkte', () => {
 	it('formatiert vergangene Zeitpunkte', () => {
 		expect(formatWhen(z('2026-11-25', 5), now)).toBe('heute 05:00');
 		expect(formatWhen(z('2026-11-24', 19, 12), now)).toBe('gestern 19:12');
+	});
+});
+
+describe('Wöchentliche und monatliche Themen', () => {
+	const monthly: ThemeSchedule = { ...theme, rhythm: 'monthly', weeklyVoteDay: null };
+	const weekly: ThemeSchedule = { ...theme, rhythm: 'weekly', weeklyVoteDay: null };
+
+	it('kennt den letzten Tag der Runde', () => {
+		expect(roundDay(weekly, '2026-11-18')).toBe('2026-11-22');
+		expect(roundDay(weekly, '2026-11-22')).toBe('2026-11-22');
+		expect(roundDay(monthly, '2026-11-18')).toBe('2026-11-30');
+		expect(roundDay(monthly, '2026-12-31')).toBe('2026-12-31');
+		expect(roundDay(monthly, '2028-02-01')).toBe('2028-02-29');
+		expect(roundDay({ ...monthly, endDate: '2026-12-10' }, '2026-12-02')).toBe('2026-12-10');
+	});
+
+	it('Upload bis 20:00 am letzten Tag, dann Bewertung, dann neue Runde', () => {
+		expect(themePhase(monthly, z('2026-11-18', 22))).toMatchObject({
+			kind: 'upload',
+			day: '2026-11-30',
+			endsAt: z('2026-11-30', 20)
+		});
+		expect(themePhase(monthly, z('2026-11-30', 19, 59)).kind).toBe('upload');
+		expect(themePhase(monthly, z('2026-11-30', 20))).toMatchObject({
+			kind: 'voting',
+			day: '2026-11-30'
+		});
+		expect(themePhase(monthly, z('2026-12-01', 4, 59)).kind).toBe('voting');
+		expect(themePhase(monthly, z('2026-12-01', 5))).toMatchObject({
+			kind: 'upload',
+			day: '2026-12-31'
+		});
+		expect(themePhase(weekly, z('2026-11-22', 21)).kind).toBe('voting');
+	});
+
+	it('Monatsthemen: drei Tage Bewertung, während die neue Runde läuft', () => {
+		const voting = { day: '2026-11-30', endsAt: z('2026-12-04', 5) };
+		expect(openVoting(monthly, z('2026-11-30', 19, 59))).toBe(null);
+		expect(openVoting(monthly, z('2026-11-30', 20))).toEqual(voting);
+		expect(openVoting(monthly, z('2026-12-04', 4, 59))).toEqual(voting);
+		expect(openVoting(monthly, z('2026-12-04', 5))).toBe(null);
+		expect(isRevealed('2026-11-30', z('2026-12-04', 4, 59), 'monthly')).toBe(false);
+		expect(isRevealed('2026-11-30', z('2026-12-04', 5), 'monthly')).toBe(true);
+		// Erst im Dezember gestartet: keine Runde für November
+		const late = { ...monthly, startDate: '2026-12-01' };
+		expect(openVoting(late, z('2026-12-02', 12))).toBe(null);
+		// Nach dem Ende wird die letzte Runde noch fertig bewertet
+		const fixed = { ...monthly, endDate: '2026-12-10' };
+		expect(openVoting(fixed, z('2026-12-13', 12))?.day).toBe('2026-12-10');
+		expect(themePhase(fixed, z('2026-12-14', 5)).kind).toBe('ended');
+		expect(openVoting(weekly, z('2026-11-23', 5))).toBe(null);
+	});
+
+	it('kennt die letzte enthüllte Runde', () => {
+		expect(lastRevealedDay(monthly, z('2026-11-30', 22))).toBe(null);
+		expect(lastRevealedDay(monthly, z('2026-12-04', 4, 59))).toBe(null);
+		expect(lastRevealedDay(monthly, z('2026-12-04', 5))).toBe('2026-11-30');
+		expect(lastRevealedDay(monthly, z('2027-01-02', 5))).toBe('2026-11-30');
+		expect(lastRevealedDay(monthly, z('2026-12-20', 5))).toBe('2026-11-30');
+		expect(lastRevealedDay(weekly, z('2026-12-02', 12))).toBe('2026-11-29');
+		const fixed = { ...monthly, endDate: '2026-12-10' };
+		expect(lastRevealedDay(fixed, z('2026-12-20', 12))).toBe('2026-12-10');
+	});
+
+	it('erinnert einmal pro Runde: monatlich 3 Tage, wöchentlich 1 Tag vorher', () => {
+		const days = (th: ThemeSchedule, from: string, n: number) =>
+			Array.from({ length: n }, (_, i) => addDays(from, i)).filter((d) => isReminderDay(th, d));
+		expect(days(monthly, '2026-12-01', 59)).toEqual(['2026-12-28', '2027-01-28']);
+		expect(days(weekly, '2026-11-30', 14)).toEqual(['2026-12-05', '2026-12-12']);
+		expect(days(theme, '2026-11-16', 14)).toEqual([]);
+		// Start kurz vor Monatsende: gleich am ersten Tag
+		expect(days({ ...monthly, startDate: '2026-12-30' }, '2026-12-30', 2)).toEqual(['2026-12-30']);
+	});
+
+	it('kennt keine Wochenbewertung', () => {
+		expect(themePhase({ ...monthly, weeklyVoteDay: 7 }, z('2026-11-22', 12)).kind).toBe('upload');
 	});
 });

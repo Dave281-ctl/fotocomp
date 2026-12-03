@@ -10,11 +10,14 @@ import {
 	addDays,
 	at,
 	formatDeadline,
+	formatRound,
 	formatShortDay,
 	formatWeekdayTime,
 	formatWhen,
 	lastRevealedDay,
-	lastWeeklyVoteDay
+	lastWeeklyVoteDay,
+	openVoting,
+	revealAt
 } from '../schedule.ts';
 import type { NewsItem, Task } from '../types.ts';
 import { db } from './db.ts';
@@ -54,18 +57,19 @@ export async function themeTasks(theme: Theme, user: User, t: Date): Promise<Tas
 		});
 	}
 
-	if (phase.kind === 'voting') {
-		const toRate = (await getDayPhotos(theme.id, phase.day, user.id, t)).filter((p) => !p.isOwn);
+	const voting = openVoting(theme, t);
+	if (voting) {
+		const toRate = (await getDayPhotos(theme.id, voting.day, user.id, t)).filter((p) => !p.isOwn);
 		if (toRate.length) {
 			const rated = toRate.filter((p) => p.myStars !== null).length;
 			const done = rated === toRate.length;
 			tasks.push({
 				kind: 'vote',
 				title: done ? 'Alle Fotos bewertet' : 'Fotos bewerten',
-				detail: `${rated} von ${toRate.length} · ${formatDeadline(phase.endsAt, t)}`,
+				detail: `${rated} von ${toRate.length} · ${formatDeadline(voting.endsAt, t)}`,
 				done,
 				href: `/bewerten#thema-${theme.id}`,
-				due: phase.endsAt
+				due: voting.endsAt
 			});
 		}
 	}
@@ -139,7 +143,7 @@ export async function themeNews(
 
 	// Tagesresultat
 	const day = lastRevealedDay(theme, t);
-	const revealedAt = day ? at(addDays(day, 1), DAY_START_HOUR) : null;
+	const revealedAt = day ? revealAt(day, theme.rhythm) : null;
 	if (day && revealedAt! >= since && revealedAt! <= t) {
 		const dayPhotos = await getDayPhotos(theme.id, day, user.id, t);
 		const ranked = dayPhotos.filter((p) => p.votes);
@@ -152,8 +156,12 @@ export async function themeNews(
 				kind: 'result',
 				at: revealedAt!,
 				title: winner.isOwn
-					? `Du hast den ${formatShortDay(day)} gewonnen!`
-					: `${winner.userName} gewinnt den ${formatShortDay(day)}`,
+					? theme.rhythm === 'daily'
+						? `Du hast den ${formatShortDay(day)} gewonnen!`
+						: `Dein Foto gewinnt: ${formatRound(theme.rhythm, day)}`
+					: theme.rhythm === 'daily'
+						? `${winner.userName} gewinnt den ${formatShortDay(day)}`
+						: `${winner.userName} gewinnt: ${formatRound(theme.rhythm, day)}`,
 				text: mine
 					? `Dein Foto: ${mine.rank}. von ${ranked.length} · ★ ${mine.average?.toFixed(1)}`
 					: unrated
@@ -227,11 +235,21 @@ export async function themeNews(
 		}));
 }
 
+/** So lange vor der Frist zählt ein fehlendes Foto als offen (wöchentliche/monatliche Themen). */
+export const URGENT_MS = 4 * 86_400_000; // die Erinnerung kommt 3 Tage und 15 Stunden vorher
+
+/** Ein Monatsfoto soll nicht den ganzen Monat mahnen, erst kurz vor der Frist. */
+export const isFarOff = (task: Task, t: Date) =>
+	task.kind === 'upload' && !!task.due && task.due.getTime() - t.getTime() > URGENT_MS;
+
+const needsAttention = (task: Task, t: Date) => !task.done && !isFarOff(task, t);
+
 /** Offene Aufgaben über alle eigenen Themen (Zähler beim Menüpunkt «Heute»). */
 export async function openTaskCount(user: User, t: Date) {
 	const counts = await Promise.all(
 		(await getMemberships(user.id)).map(
-			async ({ theme }) => (await themeTasks(theme, user, t)).filter((task) => !task.done).length
+			async ({ theme }) =>
+				(await themeTasks(theme, user, t)).filter((task) => needsAttention(task, t)).length
 		)
 	);
 	return counts.reduce((a, b) => a + b, 0);
@@ -239,5 +257,5 @@ export async function openTaskCount(user: User, t: Date) {
 
 /** Gibt es im Thema etwas Offenes? (Punkt in den Reitern) */
 export async function hasOpenTask(theme: Theme, user: User, t: Date) {
-	return (await themeTasks(theme, user, t)).some((task) => !task.done);
+	return (await themeTasks(theme, user, t)).some((task) => needsAttention(task, t));
 }

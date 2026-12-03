@@ -236,6 +236,28 @@ textarea {
 	transition: border-color 0.15s;
 }
 
+/* iOS gibt Datums- und Zeitfeldern sonst eine eigene Mindestbreite: Sie ragen dann
+   aus ihrer Spalte und liegen über dem Feld daneben. Leer fallen sie ausserdem zusammen. */
+input[type='date'],
+input[type='time'] {
+	appearance: none;
+	-webkit-appearance: none;
+	min-width: 0;
+	max-width: 100%;
+}
+
+/* Feste Höhe, weil iOS die Mindesthöhe von Auswahlfeldern überschreibt. */
+input[type='date'],
+input[type='time'],
+select {
+	height: 50px;
+}
+
+input::-webkit-date-and-time-value {
+	min-height: 1lh;
+	text-align: left;
+}
+
 textarea {
 	resize: vertical;
 	min-height: 96px;

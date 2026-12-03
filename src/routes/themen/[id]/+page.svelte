@@ -6,7 +6,7 @@
 	import Podium from '#lib/components/Podium.svelte';
 	import ThemeGallery from '#lib/components/ThemeGallery.svelte';
 	import { photoSrc } from '#lib/media.ts';
-	import { WEEKDAYS, formatDay, formatShortDay } from '#lib/schedule.ts';
+	import { WEEKDAYS, formatDay, formatShortDay, photoLabel, rhythmLabel } from '#lib/schedule.ts';
 	import type { Task } from '#lib/types.ts';
 	import type { PageProps } from './$types';
 
@@ -20,12 +20,12 @@
 		weekly: 'Wählen',
 		feedback: 'Feedback'
 	};
-	const label: Record<Task['kind'], string> = {
-		upload: 'Foto des Tages',
+	const label: Record<Task['kind'], string> = $derived({
+		upload: photoLabel(theme.rhythm),
 		vote: 'Bewertung',
 		weekly: 'Wochenfoto',
 		feedback: 'Feedback-Runde'
-	};
+	});
 
 	const meta = $derived(
 		[
@@ -36,7 +36,10 @@
 					? `startet ${formatShortDay(theme.startDate)}`
 					: theme.endDate
 						? `läuft bis ${formatShortDay(theme.endDate)}`
-						: 'wiederkehrend',
+						: theme.rhythm === 'daily'
+							? 'wiederkehrend'
+							: rhythmLabel(theme.rhythm),
+			theme.restricted ? 'nur für Ausgewählte' : null,
 			theme.weeklyVoteDay ? `Wochenfoto am ${WEEKDAYS[theme.weeklyVoteDay - 1]}` : null
 		].filter(Boolean)
 	);
@@ -93,6 +96,8 @@
 			<!-- Mitmachen bzw. Aufgaben -->
 			{#if data.phase.kind === 'ended'}
 				<p class="tile muted">Dieses Thema ist beendet. Die Fotos bleiben hier zu sehen.</p>
+			{:else if !data.canJoin}
+				<p class="tile muted">Nur für ausgewählte Personen. Du siehst es hier als Admin.</p>
 			{:else if !data.isMine}
 				<form method="POST" action="?/join" class="tile join" use:enhance>
 					<span>
@@ -100,7 +105,9 @@
 						<span class="muted small">
 							{data.phase.kind === 'upcoming'
 								? `Das Thema startet am ${formatDay(theme.startDate)}.`
-								: 'Jeden Tag ein Foto zum Thema, am Abend wird bewertet.'}
+								: theme.rhythm === 'daily'
+									? 'Jeden Tag ein Foto zum Thema, am Abend wird bewertet.'
+									: `${rhythmLabel(theme.rhythm)} zum Thema, am Ende wird bewertet.`}
 						</span>
 					</span>
 					<button class="go">Mitmachen</button>

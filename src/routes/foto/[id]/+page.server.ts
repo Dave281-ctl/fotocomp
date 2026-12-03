@@ -1,6 +1,6 @@
 import { error, fail } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
-import { isRevealed } from '#lib/schedule.ts';
+import { formatDeadline, isRevealed, revealAt } from '#lib/schedule.ts';
 import { db } from '#lib/server/db.ts';
 import { addFeedback, canGiveFeedback, deleteFeedback, getFeedback } from '#lib/server/feedback.ts';
 import { canSeePhoto, canVote, getDayPhotos } from '#lib/server/gallery.ts';
@@ -26,7 +26,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 	const user = locals.user!;
 	const t = now();
 	const row = await loadPhoto(params.id);
-	if (!row || !canSeePhoto(row.photo, user, t)) error(404, 'Foto nicht gefunden');
+	if (!row || !(await canSeePhoto(row.photo, user, t))) error(404, 'Foto nicht gefunden');
 	const { photo, theme, owner } = row;
 
 	// Reihenfolge des Tages für «vorheriges/nächstes Foto»
@@ -50,7 +50,9 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		original: { type: fileType(photo.originalPath), sizeBytes: photo.sizeBytes },
 		theme: { id: theme.id, title: theme.title },
 		day: photo.day,
-		revealed: isRevealed(photo.day, t),
+		revealed: isRevealed(photo.day, t, theme.rhythm),
+		// «morgen 05:00 Uhr», «Mo. 05:00 Uhr»
+		revealText: formatDeadline(revealAt(photo.day, theme.rhythm), t).replace(/^bis /, ''),
 		canVote: await canVote(photo, user, theme, t),
 		canDownload: isOwn || user.role === 'admin',
 		isOwn,

@@ -14,5 +14,13 @@
 		<p class="eyebrow">Thema bearbeiten</p>
 		<h1>{data.theme.title}</h1>
 	</div>
-	<ThemeForm values={form?.values ?? data.theme} error={form?.error} submitLabel="Speichern" />
+	<ThemeForm
+		values={form?.values ?? data.theme}
+		people={data.people}
+		access={form?.access ?? data.access}
+		selfId={data.theme.createdBy}
+		rhythmLocked={data.rhythmLocked}
+		error={form?.error}
+		submitLabel="Speichern"
+	/>
 </div>

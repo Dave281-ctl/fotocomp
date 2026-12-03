@@ -5,11 +5,13 @@
 import { and, desc, eq, lte } from 'drizzle-orm';
 import {
 	addDays,
-	formatDay,
+	formatRound,
 	formatShortDay,
 	gameDay,
 	lastRevealedDay,
-	lastWeeklyVoteDay
+	lastWeeklyVoteDay,
+	revealDelay,
+	winLabel
 } from '../schedule.ts';
 import type { FeedPhoto } from '../types.ts';
 import { db } from './db.ts';
@@ -47,8 +49,8 @@ async function highlight(theme: Theme, viewerId: number, t: Date): Promise<Highl
 		if (ranked.length) {
 			return {
 				kind: 'day',
-				title: 'Tagesresultat',
-				subtitle: formatDay(resultDay),
+				title: theme.rhythm === 'daily' ? 'Tagesresultat' : winLabel(theme.rhythm),
+				subtitle: formatRound(theme.rhythm, resultDay),
 				photos: ranked
 			};
 		}
@@ -69,14 +71,14 @@ async function dayPodium(themeId: number, day: string, viewerId: number, t: Date
 
 /** Alle enthüllten Fotos des Themas, neueste Tage zuerst. */
 export async function getThemeGallery(theme: Theme, viewerId: number, t: Date) {
-	const lastDay = addDays(gameDay(t), -1);
+	const lastDay = addDays(gameDay(t), -revealDelay(theme.rhythm));
 	const rows = await db
 		.select(photoColumns)
 		.from(photos)
 		.innerJoin(users, eq(photos.userId, users.id))
 		.where(and(eq(photos.themeId, theme.id), lte(photos.day, lastDay)))
 		.orderBy(desc(photos.day));
-	const badges = rows.length ? await getWinners(lastDay, t) : new Map();
+	const badges = rows.length ? await getWinners(t) : new Map();
 	const decorated = (await decorate(rows, viewerId, t)).map((p) => ({
 		...p,
 		badge: badges.get(p.id) ?? null

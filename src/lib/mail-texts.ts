@@ -3,19 +3,27 @@
  * Reine Funktionen ohne Datenbank, damit sie testbar bleiben.
  */
 import type { NotifyKind } from './notify.ts';
-import { addDays, formatDay, type Day } from './schedule.ts';
+import {
+	addDays,
+	formatDay,
+	formatRound,
+	photoLabel,
+	winLabel,
+	type Day,
+	type Rhythm
+} from './schedule.ts';
 
 /** Ereignisse, die in einer Sammelmail landen können. */
 export type MailEvent =
-	| { kind: 'voting'; theme: string; photos: number }
-	| { kind: 'result'; theme: string; day: Day }
+	| { kind: 'voting'; theme: string; photos: number; until?: string }
+	| { kind: 'result'; theme: string; day: Day; rhythm?: Rhythm }
 	| { kind: 'weekly'; theme: string }
 	| { kind: 'weeklyResult'; theme: string }
 	| { kind: 'feedback'; theme: string }
 	/** Jemand hat dem Empfänger Feedback zu einem Foto gegeben (mit Namen). */
 	| { kind: 'feedbackNew'; theme: string; author: string; excerpt: string }
 	/** Morgens: Themen, in denen heute noch ein Foto fehlt (ein Abschnitt für alle). */
-	| { kind: 'upload'; themes: string[]; until: string };
+	| { kind: 'upload'; themes: string[]; until: string; rhythm?: Rhythm };
 
 export interface MailSection {
 	heading: string;
@@ -26,6 +34,13 @@ export interface MailSection {
 /** Abschnitt pro Ereignis: Thema als Überschrift, ein Satz, ein Link. */
 export function eventSection(event: MailEvent, url: string): MailSection {
 	if (event.kind === 'upload') {
+		if (event.rhythm && event.rhythm !== 'daily') {
+			return {
+				heading: photoLabel(event.rhythm),
+				text: pushLine(event),
+				link: { label: 'Foto hochladen', url }
+			};
+		}
 		return {
 			heading: 'Foto des Tages',
 			text: `Neuer Tag, neues Motiv: Dein Foto für ${listThemes(event.themes)} kannst du bis ${event.until} Uhr hochladen.`,
@@ -39,14 +54,14 @@ export function eventSection(event: MailEvent, url: string): MailSection {
 				heading,
 				text:
 					event.photos === 1
-						? 'Heute wartet ein Foto auf deine Sterne. Bewerten kannst du bis morgen um 05:00 Uhr.'
-						: `${event.photos} Fotos warten auf deine Sterne. Bewerten kannst du bis morgen um 05:00 Uhr.`,
+						? `Heute wartet ein Foto auf deine Sterne. Bewerten kannst du ${event.until ?? 'bis morgen um 05:00 Uhr'}.`
+						: `${event.photos} Fotos warten auf deine Sterne. Bewerten kannst du ${event.until ?? 'bis morgen um 05:00 Uhr'}.`,
 				link: { label: 'Jetzt bewerten', url }
 			};
 		case 'result':
 			return {
 				heading,
-				text: `Das Resultat von ${formatDay(event.day)} ist enthüllt. Wer hat gewonnen?`,
+				text: `Das Resultat von ${event.rhythm === 'weekly' ? `der ${formatRound('weekly', event.day)}` : formatRound(event.rhythm, event.day)} ist enthüllt. Wer hat gewonnen?`,
 				link: { label: 'Resultat ansehen', url }
 			};
 		case 'weekly':
@@ -160,7 +175,13 @@ export interface HighlightData {
 	/** Neuestes, noch nicht erwähntes Feedback an den Empfänger. */
 	feedback?: { author: string; day: Day; excerpt: string; photoId: number } | null;
 	/** Neuester, noch nicht erwähnter Erfolg. */
-	win?: { kind: 'day' | 'week'; day: Day; theme: string; average: number | null } | null;
+	win?: {
+		kind: 'day' | 'week';
+		day: Day;
+		theme: string;
+		average: number | null;
+		rhythm?: Rhythm;
+	} | null;
 	/** An wie vielen Tagen in Folge der Empfänger zuletzt ein Foto hochgeladen hat. */
 	streak?: number;
 }
@@ -235,7 +256,9 @@ export function pickHighlight(
 			text:
 				w.kind === 'week'
 					? `Dein Foto ${when} ist das Wochenfoto in «${w.theme}». Gratuliere!`
-					: `Dein Foto ${when} hat${stars} den Tagessieg in «${w.theme}» geholt. Weiter so!`
+					: w.rhythm && w.rhythm !== 'daily'
+						? `Dein Foto${stars} ist das ${winLabel(w.rhythm)} in «${w.theme}». Gratuliere!`
+						: `Dein Foto ${when} hat${stars} den Tagessieg in «${w.theme}» geholt. Weiter so!`
 		};
 	}
 	if (data.streak && data.streak >= 3) {

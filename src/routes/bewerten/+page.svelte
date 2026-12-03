@@ -1,10 +1,8 @@
 <script lang="ts">
 	import { invalidate } from '$app/navigation';
-	import { CircleCheck } from '@lucide/svelte';
 	import BackLink from '#lib/components/BackLink.svelte';
 	import Lightbox from '#lib/components/Lightbox.svelte';
-	import PhotoFeed from '#lib/components/PhotoFeed.svelte';
-	import { formatDay, formatTime } from '#lib/schedule.ts';
+	import RatingFeed from '#lib/components/RatingFeed.svelte';
 	import type { FeedPhoto } from '#lib/types.ts';
 	import type { PageProps } from './$types';
 
@@ -14,7 +12,13 @@
 	// Daten neu bekommt (sonst würde der alte Stand vom Laden die Anzeige überschreiben)
 	let mine = $state<Record<number, number | null>>({});
 	const withMine = (p: FeedPhoto): FeedPhoto => (p.id in mine ? { ...p, myStars: mine[p.id] } : p);
-	const sections = $derived(data.sections.map((s) => ({ ...s, photos: s.photos.map(withMine) })));
+	// Das eigene Foto (ohne Sterne) kommt am Schluss
+	const sections = $derived(
+		data.sections.map((s) => ({
+			...s,
+			photos: s.photos.map(withMine).sort((a, b) => Number(a.isOwn) - Number(b.isOwn))
+		}))
+	);
 	const all = $derived(sections.flatMap((s) => s.photos));
 
 	const progress = (photos: FeedPhoto[]) => {
@@ -47,113 +51,136 @@
 
 <svelte:head><title>Bewerten · Fotocomp</title></svelte:head>
 
-<div class="page stack" style="--gap: 28px">
-	<header class="stack" style="--gap: 8px">
+<div class="page rating">
+	<header>
 		<BackLink href="/" label="Heute" />
-		<p class="eyebrow">Heute Abend</p>
-		<h1>Fotos bewerten</h1>
-		{#if sections.length}
-			<p class="muted small intro">
-				Gib jedem Foto 1–5 Sterne. Anonym bis zur Enthüllung um 05:00 Uhr – dann siehst du, wer was
-				fotografiert hat.
-			</p>
+		<div class="title">
+			<h1>Bewerten</h1>
+			{#if overall.total}
+				<span class="count" aria-label="{overall.rated} von {overall.total} bewertet">
+					<strong>{overall.rated}</strong> / {overall.total}
+				</span>
+			{/if}
+		</div>
+		{#if overall.total}
+			<div class="bar" aria-hidden="true">
+				<span style="width: {(overall.rated / overall.total) * 100}%"></span>
+			</div>
 		{/if}
 	</header>
 
 	{#if !sections.length}
-		<p class="notice">
-			Im Moment gibt es nichts zu bewerten. Bewertet wird jeden Abend ab 20:00 Uhr bis am Morgen um
-			05:00 Uhr.
+		<p class="muted">
+			Im Moment gibt es nichts zu bewerten. Bewertet wird ab 20:00 Uhr bis am Morgen um 05:00 Uhr,
+			bei Monatsthemen drei Tage lang.
 		</p>
 	{:else}
-		<!-- Gesamtstand über alle Themen -->
-		<p class="overall" class:done={overall.rated === overall.total}>
-			{#if overall.rated === overall.total}
-				<CircleCheck size={18} /> Alle {overall.total} Fotos bewertet – danke!
-			{:else}
-				{overall.rated} von {overall.total} Fotos bewertet
-				{#if sections.length > 1}<span class="muted">· in {sections.length} Themen</span>{/if}
-			{/if}
-		</p>
-		{#if error}<p class="error">{error}</p>{/if}
-
 		{#each sections as s (s.theme.id)}
-			{@const p = progress(s.photos)}
-			<section id="thema-{s.theme.id}" class="stack" style="--gap: 14px">
-				<!-- Kleiner Titel: markiert den Abschnitt eines Themas, bleibt beim Scrollen oben -->
-				<div class="section-head">
-					<a href="/themen/{s.theme.id}"><strong>{s.theme.title}</strong></a>
-					<span class="muted small">{formatDay(s.day)} · bis {formatTime(s.endsAt)} Uhr</span>
-					<span class="badge" class:accent={p.rated === p.total}>
-						{p.rated === p.total ? '✓ ' : ''}{p.rated} / {p.total}
-					</span>
+			<section id="thema-{s.theme.id}">
+				<div class="theme">
+					<h2><a href="/themen/{s.theme.id}">{s.theme.title}</a></h2>
+					<span class="muted small">{s.until}</span>
 				</div>
-				<PhotoFeed
+				<RatingFeed
 					photos={s.photos}
-					voting
-					onopen={(i) => (index = all.indexOf(s.photos[i]))}
+					onopen={(photo) => (index = all.indexOf(photo))}
 					onrate={rate}
 				/>
 			</section>
 		{/each}
+
+		<p class="end muted small">
+			{overall.total && overall.rated === overall.total
+				? 'Alles bewertet, danke! Die Namen siehst du nach der Enthüllung.'
+				: 'Die Namen siehst du nach der Enthüllung.'}
+		</p>
 		<Lightbox photos={all} bind:index voting onrate={rate} />
 	{/if}
+
+	<!-- Immer sichtbar, egal bei welchem Foto -->
+	{#if error}<p class="error toast" role="alert">{error}</p>{/if}
 </div>
 
 <style>
-	.intro {
-		margin: 0;
-		max-width: 560px;
+	.rating {
+		display: grid;
+		gap: 36px;
+		max-width: calc(720px + 2 * var(--gutter));
 	}
 
-	.overall {
+	.title {
 		display: flex;
-		align-items: center;
-		gap: 8px;
-		margin: 0;
-		padding: 12px 16px;
-		border-radius: var(--radius);
-		background: color-mix(in srgb, var(--accent) 12%, var(--surface));
-		color: var(--accent);
-		font-weight: 600;
-	}
-
-	.overall.done {
-		background: color-mix(in srgb, var(--ok) 12%, var(--surface));
-		color: var(--ok);
-	}
-
-	.section-head {
-		position: sticky;
-		top: var(--header-h);
-		z-index: 5;
-		display: flex;
-		flex-wrap: wrap;
 		align-items: baseline;
-		gap: 4px 12px;
-		margin: 0 calc(-1 * var(--gutter));
-		padding: 10px var(--gutter);
-		background: color-mix(in srgb, var(--bg) 88%, transparent);
-		backdrop-filter: blur(12px);
-		-webkit-backdrop-filter: blur(12px);
-		border-bottom: 1px solid var(--line);
+		justify-content: space-between;
+		gap: 16px;
+		margin-top: 8px;
 	}
 
-	@media (max-width: 720px) {
-		.section-head {
-			top: var(--safe-top);
-		}
+	.count {
+		font-variant-numeric: tabular-nums;
+		color: var(--muted);
 	}
 
-	.section-head strong {
-		font-size: 17px;
+	.count strong {
+		color: var(--text);
 	}
 
-	.section-head a:hover strong {
-		text-decoration: underline;
+	.bar {
+		height: 3px;
+		margin-top: 14px;
+		overflow: hidden;
+		border-radius: 999px;
+		background: var(--line);
 	}
 
-	.section-head .badge {
-		margin-left: auto;
+	.bar span {
+		display: block;
+		height: 100%;
+		border-radius: inherit;
+		background: var(--accent);
+		transition: width 0.3s ease;
+	}
+
+	section {
+		min-width: 0;
+		scroll-margin-top: calc(var(--header-h) + 12px);
+	}
+
+	section + section {
+		margin-top: 28px;
+	}
+
+	.theme {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 16px;
+		margin-bottom: 16px;
+	}
+
+	.theme h2 {
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+
+	.theme span {
+		flex: none;
+	}
+
+	.end {
+		text-align: center;
+	}
+
+	.toast {
+		position: fixed;
+		left: 50%;
+		bottom: calc(var(--tabbar-space) + 8px);
+		z-index: 20;
+		width: max-content;
+		max-width: calc(100vw - 32px);
+		padding: 12px 16px;
+		border-radius: var(--radius-sm);
+		background: var(--surface-2);
+		transform: translateX(-50%);
 	}
 </style>

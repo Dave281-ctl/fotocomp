@@ -1,4 +1,5 @@
 <script lang="ts" module>
+	import { winLabel } from '../schedule.ts';
 	import type { PhotoExif } from '../types.ts';
 
 	type PhotoMeta = { exif: PhotoExif; width: number; height: number };
@@ -291,7 +292,7 @@
 				{/if}
 				{#if photo.theme}<span class="dim">{photo.theme.title}</span>{/if}
 				{#if photo.badge}
-					<span class="dim">{photo.badge === 'week' ? 'Wochenfoto' : 'Tagessieg'}</span>
+					<span class="dim">{photo.badge === 'week' ? 'Wochenfoto' : winLabel(photo.rhythm)}</span>
 				{/if}
 				{#if photo.average !== null && photo.votes}
 					<span class="dim">★ {photo.average.toFixed(1)} · {photo.votes} Stimmen</span>

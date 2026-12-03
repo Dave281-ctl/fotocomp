@@ -11,6 +11,7 @@
 			description: '',
 			startDate: data.today,
 			endDate: null,
+			rhythm: 'daily' as const,
 			weeklyVoteDay: 1, // Montag
 			feedbackDay: null,
 			feedbackTime: null,
@@ -27,5 +28,12 @@
 		<p class="eyebrow">Themen</p>
 		<h1>Neues Thema</h1>
 	</div>
-	<ThemeForm {values} error={form?.error} submitLabel="Thema erstellen" />
+	<ThemeForm
+		{values}
+		people={data.people}
+		access={form?.access}
+		selfId={data.user?.id}
+		error={form?.error}
+		submitLabel="Thema erstellen"
+	/>
 </div>
