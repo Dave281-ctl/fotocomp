@@ -54,6 +54,8 @@ export async function hiddenThemeIds(userId: number): Promise<number[]> {
 export interface AccessInput {
 	restricted: boolean;
 	people: number[];
+	/** Dürfen Mitmachende weitere Personen einladen? */
+	membersCanInvite: boolean;
 }
 
 /** Alle Personen zum Ankreuzen. */
@@ -76,13 +78,19 @@ export async function currentAccess(theme: Theme): Promise<AccessInput> {
 				.select({ id: themeMembers.userId })
 				.from(themeMembers)
 				.where(and(eq(themeMembers.themeId, theme.id), isNull(themeMembers.leftAt)));
-	return { restricted: theme.restricted, people: rows.map((r) => r.id) };
+	return {
+		restricted: theme.restricted,
+		people: rows.map((r) => r.id),
+		membersCanInvite: theme.membersCanInvite
+	};
 }
 
 export function parseAccess(form: FormData): { access: AccessInput; error?: string } {
+	const restricted = form.get('participants') === 'some';
 	const access = {
-		restricted: form.get('participants') === 'some',
-		people: [...new Set(form.getAll('people').map(Number))].filter((n) => Number.isInteger(n))
+		restricted,
+		people: [...new Set(form.getAll('people').map(Number))].filter((n) => Number.isInteger(n)),
+		membersCanInvite: restricted && form.get('membersCanInvite') === 'on'
 	};
 	return access.restricted && access.people.length === 0
 		? { access, error: 'Bitte mindestens eine Person ankreuzen.' }
@@ -93,15 +101,19 @@ type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /**
  * Speichert die Auswahl. Wer das Thema erstellt hat, gehört immer dazu. Wer
- * nicht (mehr) zugelassen ist, macht auch nicht mehr mit.
+ * nicht (mehr) zugelassen ist, macht auch nicht mehr mit. `by` ist, wer speichert.
  */
 export async function saveAccess(
 	tx: Tx,
 	themeId: number,
 	creatorId: number | null,
-	access: AccessInput
+	access: AccessInput,
+	by: number
 ) {
-	await tx.update(themes).set({ restricted: access.restricted }).where(eq(themes.id, themeId));
+	await tx
+		.update(themes)
+		.set({ restricted: access.restricted, membersCanInvite: access.membersCanInvite })
+		.where(eq(themes.id, themeId));
 	if (!access.restricted) {
 		await tx.delete(themeAccess).where(eq(themeAccess.themeId, themeId));
 		return;
@@ -141,7 +153,8 @@ export async function saveAccess(
 				ids.map((userId) => ({
 					themeId,
 					userId,
-					answer: userId === creatorId ? ('accepted' as const) : null
+					answer: userId === creatorId ? ('accepted' as const) : null,
+					invitedBy: userId === creatorId ? null : by
 				}))
 			)
 			.onConflictDoNothing();
@@ -156,4 +169,36 @@ export async function saveAccess(
 				ids.length ? notInArray(themeMembers.userId, ids) : undefined
 			)
 		);
+}
+
+// --------------------------------------------------------------- Weitere einladen
+
+/** Wer noch nicht eingeladen ist (und ein Konto hat), zum Ankreuzen. */
+export async function invitablePeople(themeId: number) {
+	const invited = db
+		.select({ id: themeAccess.userId })
+		.from(themeAccess)
+		.where(eq(themeAccess.themeId, themeId));
+	return db
+		.select({ id: users.id, name: users.name })
+		.from(users)
+		.where(and(eq(users.disabled, false), notInArray(users.id, invited)))
+		.orderBy(users.name);
+}
+
+/**
+ * Lädt weitere Personen ein – nur hinzufügen, nie entfernen. Wer schon
+ * eingeladen ist (auch wer abgelehnt hat), bleibt, wie er ist.
+ * Liefert die Zahl der neu Eingeladenen.
+ */
+export async function addInvitations(themeId: number, people: number[], by: number) {
+	const allowed = new Set((await invitablePeople(themeId)).map((p) => p.id));
+	const ids = people.filter((id) => allowed.has(id));
+	if (!ids.length) return 0;
+	const rows = await db
+		.insert(themeAccess)
+		.values(ids.map((userId) => ({ themeId, userId, invitedBy: by })))
+		.onConflictDoNothing()
+		.returning({ id: themeAccess.userId });
+	return rows.length;
 }

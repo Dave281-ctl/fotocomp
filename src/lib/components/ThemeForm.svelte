@@ -20,16 +20,16 @@
 		submitLabel,
 		rhythmLocked = false,
 		people = null,
-		access = { restricted: false, people: [] },
+		access = { restricted: false, people: [], membersCanInvite: false },
 		selfId = null
 	}: {
 		values: Values;
 		error?: string;
 		submitLabel: string;
 		rhythmLocked?: boolean;
-		/** Nur für Admins: Personen zum Ankreuzen */
+		/** Personen zum Ankreuzen (für Ersteller und Admins) */
 		people?: { id: number; name: string }[] | null;
-		access?: { restricted: boolean; people: number[] };
+		access?: { restricted: boolean; people: number[]; membersCanInvite: boolean };
 		/** Wer das Thema erstellt (hat), ist immer dabei */
 		selfId?: number | null;
 	} = $props();
@@ -185,6 +185,13 @@
 						</li>
 					{/each}
 				</ul>
+				<label class="check">
+					<input type="checkbox" name="membersCanInvite" checked={access.membersCanInvite} />
+					<span>
+						Eingeladene dürfen weitere Personen einladen
+						<span class="small">Nur hinzufügen. Entfernen kann, wer das Thema erstellt hat.</span>
+					</span>
+				</label>
 			{/if}
 		</fieldset>
 	{/if}
@@ -295,5 +302,9 @@
 
 	.people li .small + input[type='checkbox'] {
 		margin-left: 0;
+	}
+
+	.people .check .small {
+		display: block;
 	}
 </style>

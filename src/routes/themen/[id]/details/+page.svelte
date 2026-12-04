@@ -5,7 +5,7 @@
 	import { formatDay, formatTime, themeSummary, zurichParts } from '#lib/schedule.ts';
 	import type { PageProps } from './$types';
 
-	let { data }: PageProps = $props();
+	let { data, form }: PageProps = $props();
 	const theme = $derived(data.theme);
 	const when = (d: Date) => `${formatDay(zurichParts(d).date)}, ${formatTime(d)} Uhr`;
 </script>
@@ -48,6 +48,36 @@
 			<p class="muted">Noch niemand.</p>
 		{/if}
 	</section>
+
+	{#if data.invitable}
+		<section class="stack" style="--gap: 12px">
+			<h2>Personen einladen</h2>
+			{#if form?.invited}
+				<p class="muted">
+					{form.invited === 1 ? 'Eine Person ist' : `${form.invited} Personen sind`} eingeladen.
+				</p>
+			{/if}
+			{#if data.invitable.length}
+				<form method="POST" action="?/invite" class="stack" style="--gap: 12px" use:enhance>
+					<ul class="members">
+						{#each data.invitable as person (person.id)}
+							<li>
+								<label class="check">
+									<input type="checkbox" name="people" value={person.id} />
+									<Avatar name={person.name} id={person.id} size={28} />
+									{person.name}
+								</label>
+							</li>
+						{/each}
+					</ul>
+					{#if form?.inviteError}<p class="error">{form.inviteError}</p>{/if}
+					<button class="btn small" style="width: fit-content">Einladen</button>
+				</form>
+			{:else}
+				<p class="muted">Alle sind schon eingeladen.</p>
+			{/if}
+		</section>
+	{/if}
 
 	{#if !data.ended}
 		<section class="stack" style="--gap: 10px">

@@ -1,5 +1,5 @@
 /** Einladungen zu Themen «nur für Einzelne»: annehmen oder ablehnen. */
-import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull, sql, type AnyColumn } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { isQuietHour } from '../notify.ts';
 import { isThemeOpen, rhythmLabel, zurichParts } from '../schedule.ts';
@@ -17,13 +17,17 @@ const open = () =>
 		sql`not exists (select 1 from ${themeMembers} where ${themeMembers.themeId} = ${themes.id} and ${themeMembers.userId} = ${themeAccess.userId} and ${themeMembers.leftAt} is null)`
 	);
 
+/** Wer eingeladen hat; bei älteren Einladungen, wer das Thema erstellt hat. */
+const invitedBy = (id: AnyColumn) =>
+	sql`${id} = coalesce(${themeAccess.invitedBy}, ${themes.createdBy})`;
+
 /** Noch nicht beantwortete Einladungen zu laufenden oder geplanten Themen. */
 export async function pendingInvitations(userId: number, t: Date): Promise<ThemeInvitation[]> {
 	const rows = await db
 		.select({ theme: themes, by: users.name })
 		.from(themeAccess)
 		.innerJoin(themes, eq(themeAccess.themeId, themes.id))
-		.leftJoin(users, eq(themes.createdBy, users.id))
+		.leftJoin(users, invitedBy(users.id))
 		.where(and(eq(themeAccess.userId, userId), open()))
 		.orderBy(themes.id);
 	return rows
@@ -60,7 +64,7 @@ export async function pushInvitations(t: Date) {
 		.from(themeAccess)
 		.innerJoin(themes, eq(themeAccess.themeId, themes.id))
 		.innerJoin(users, eq(themeAccess.userId, users.id))
-		.leftJoin(inviter, eq(themes.createdBy, inviter.id))
+		.leftJoin(inviter, invitedBy(inviter.id))
 		.where(and(open(), eq(users.disabled, false), isNotNull(users.onboardedAt)));
 	const invited = rows.filter(({ theme }) => isThemeOpen(theme, t));
 	const withPush = await usersWithPush([...new Set(invited.map((r) => r.userId))]);
