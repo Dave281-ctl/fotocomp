@@ -5,7 +5,7 @@
 	import Lightbox from '#lib/components/Lightbox.svelte';
 	import { formatAperture, formatFocal } from '#lib/exif-format.ts';
 	import { photoSrc, photoSrcset } from '#lib/media.ts';
-	import { formatShortDay } from '#lib/schedule.ts';
+	import { formatShortDay, winLabel } from '#lib/schedule.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -102,7 +102,7 @@
 				/>
 				<span class="label">
 					{#if hero.badge}<span class="award">
-							{hero.badge === 'week' ? 'Wochenfoto' : 'Tagessieg'}
+							{hero.badge === 'week' ? 'Wochenfoto' : winLabel(hero.rhythm)}
 						</span>{/if}
 					<span>{hero.theme.title} · {formatShortDay(hero.day)}</span>
 				</span>
@@ -118,7 +118,10 @@
 						>
 							<img src={photoSrc(photo.id, 1200)} alt="" loading="lazy" />
 							{#if photo.badge}
-								<span class="dot-award" title={photo.badge === 'week' ? 'Wochenfoto' : 'Tagessieg'}>
+								<span
+									class="dot-award"
+									title={photo.badge === 'week' ? 'Wochenfoto' : winLabel(photo.rhythm)}
+								>
 									<Trophy size={12} />
 								</span>
 							{/if}

@@ -11,6 +11,12 @@
  *
  * Hat bis 20:00 niemand ein Foto hochgeladen, gibt es nichts zu bewerten. Dann
  * öffnet der Upload für den Folgetag schon um 20:00 («früher Upload»).
+ *
+ * Wöchentliche und monatliche Themen haben eine Runde pro Woche (Mo–So) bzw. Monat
+ * mit einem Foto pro Person. Das Foto zählt zum letzten Tag der Runde («Rundentag»):
+ * Upload bis 20:00 an diesem Tag, danach Bewertung und Enthüllung wie sonst.
+ * Monatsthemen: Bewertung noch drei ganze Tage lang, während die neue Runde schon
+ * läuft; Enthüllung am vierten Tag um 05:00 (bis dahin bleiben die Fotos anonym).
  */
 import { TZDate } from '@date-fns/tz';
 
@@ -31,7 +37,19 @@ export const WEEKDAYS = [
 /** Ein Datum als «YYYY-MM-DD». */
 export type Day = string;
 
+/** Wie oft sich die Runde eines Themas wiederholt. */
+export const RHYTHMS = ['daily', 'weekly', 'monthly'] as const;
+export type Rhythm = (typeof RHYTHMS)[number];
+
+/** So viele Tage vor dem Rundentag kommt die Upload-Erinnerung (täglich: jeden Morgen). */
+export const REMINDER_DAYS_BEFORE = { weekly: 1, monthly: 3 } as const;
+
+/** So viele Tage nach dem Rundentag wird um 05:00 enthüllt (bis dahin läuft die Bewertung). */
+export const revealDelay = (rhythm: Rhythm | undefined) => (rhythm === 'monthly' ? 4 : 1);
+
 export interface ThemeSchedule {
+	/** Fehlt = täglich. */
+	rhythm?: Rhythm;
 	startDate: Day;
 	endDate: Day | null;
 	endedAt: Date | null;
@@ -81,7 +99,36 @@ export function gameDay(now: Date): Day {
 	return hour < DAY_START_HOUR ? addDays(date, -1) : date;
 }
 
+/** Erster Tag der Woche bzw. des Monats, in dem `day` liegt. */
+function periodStart(rhythm: Rhythm, day: Day): Day {
+	if (rhythm === 'monthly') return `${day.slice(0, 8)}01`;
+	if (rhythm === 'weekly') return addDays(day, 1 - isoWeekday(day));
+	return day;
+}
+
+/** Der Rundentag zu `day`: letzter Tag der Woche/des Monats, spätestens das Ende des Themas. */
+export function roundDay(theme: Pick<ThemeSchedule, 'rhythm' | 'endDate'>, day: Day): Day {
+	const rhythm = theme.rhythm ?? 'daily';
+	let last = day;
+	if (rhythm === 'weekly') last = addDays(periodStart(rhythm, day), 6);
+	if (rhythm === 'monthly') {
+		// 31 Tage nach dem Ersten liegt sicher im nächsten Monat
+		last = addDays(periodStart(rhythm, addDays(periodStart(rhythm, day), 31)), -1);
+	}
+	return theme.endDate && theme.endDate < last ? theme.endDate : last;
+}
+
+/** Kommt heute die Upload-Erinnerung eines wöchentlichen oder monatlichen Themas? */
+export function isReminderDay(theme: ThemeSchedule, today: Day): boolean {
+	if (!theme.rhythm || theme.rhythm === 'daily') return false;
+	const first = [periodStart(theme.rhythm, today), theme.startDate].sort()[1];
+	const reminder = addDays(roundDay(theme, today), -REMINDER_DAYS_BEFORE[theme.rhythm]);
+	// Kurze Runde (Start oder Ende mittendrin): dann gleich am ersten Tag
+	return today === (reminder < first ? first : reminder);
+}
+
 export function isWeeklyVoteDay(theme: ThemeSchedule, day: Day): boolean {
+	if (theme.rhythm && theme.rhythm !== 'daily') return false;
 	return theme.weeklyVoteDay != null && isoWeekday(day) === theme.weeklyVoteDay;
 }
 
@@ -94,7 +141,11 @@ export function themePhase(theme: ThemeSchedule, now: Date, dayEmpty = false): P
 	if (theme.endedAt && theme.endedAt <= now) return { kind: 'ended' };
 	if (day < theme.startDate)
 		return { kind: 'upcoming', startsAt: at(theme.startDate, DAY_START_HOUR) };
-	if (theme.endDate && day > theme.endDate) return { kind: 'ended' };
+	if (theme.endDate && day > theme.endDate) {
+		// Die letzte Runde eines Monatsthemas wird nach dem Ende noch fertig bewertet
+		const endsAt = revealAt(theme.endDate, theme.rhythm);
+		return now < endsAt ? { kind: 'voting', day: theme.endDate, endsAt } : { kind: 'ended' };
+	}
 
 	const nextDayStart = at(addDays(day, 1), DAY_START_HOUR);
 	if (isWeeklyVoteDay(theme, day)) {
@@ -107,6 +158,13 @@ export function themePhase(theme: ThemeSchedule, now: Date, dayEmpty = false): P
 		};
 	}
 	const { hour } = zurichParts(now);
+	if (theme.rhythm && theme.rhythm !== 'daily') {
+		const last = roundDay(theme, day);
+		const votingStart = at(last, VOTING_START_HOUR);
+		return now < votingStart
+			? { kind: 'upload', day: last, endsAt: votingStart }
+			: { kind: 'voting', day: last, endsAt: revealAt(last, theme.rhythm) };
+	}
 	if (hour >= DAY_START_HOUR && hour < VOTING_START_HOUR) {
 		return { kind: 'upload', day, endsAt: at(day, VOTING_START_HOUR) };
 	}
@@ -117,23 +175,47 @@ export function themePhase(theme: ThemeSchedule, now: Date, dayEmpty = false): P
 	return { kind: 'voting', day, endsAt: nextDayStart };
 }
 
+/**
+ * Welche Runde kann gerade bewertet werden? Bei Monatsthemen läuft die Bewertung
+ * der alten Runde noch, während schon für die neue hochgeladen wird.
+ */
+export function openVoting(theme: ThemeSchedule, now: Date): { day: Day; endsAt: Date } | null {
+	const phase = themePhase(theme, now);
+	if (phase.kind === 'voting') return { day: phase.day, endsAt: phase.endsAt };
+	if (theme.rhythm !== 'monthly' || phase.kind !== 'upload') return null;
+	const day = addDays(periodStart('monthly', gameDay(now)), -1);
+	const endsAt = revealAt(day, theme.rhythm);
+	return day >= theme.startDate && now < endsAt ? { day, endsAt } : null;
+}
+
 /** Ist das Thema noch nicht beendet (läuft oder beginnt bald)? */
 export function isThemeOpen(theme: ThemeSchedule, now: Date): boolean {
 	return themePhase(theme, now).kind !== 'ended';
 }
 
 /**
- * Sind die Resultate eines Tages schon enthüllt? Das ist ab 05:00 am Folgetag so.
- * Gilt für Tages- wie Wochenbewertung.
+ * Wann werden die Resultate einer Runde enthüllt? Um 05:00 am Folgetag, bei
+ * Monatsthemen erst nach den drei Bewertungstagen. Gilt auch für die Wochenbewertung.
  */
-export function isRevealed(day: Day, now: Date): boolean {
-	return now >= at(addDays(day, 1), DAY_START_HOUR);
+export function revealAt(day: Day, rhythm?: Rhythm): Date {
+	return at(addDays(day, revealDelay(rhythm)), DAY_START_HOUR);
 }
 
-/** Der letzte enthüllte Tagesrunde vor dem laufenden Tag (Wochenbewertungstage übersprungen). */
+export function isRevealed(day: Day, now: Date, rhythm?: Rhythm): boolean {
+	return now >= revealAt(day, rhythm);
+}
+
+/** Die letzte enthüllte Runde vor dem laufenden Tag (Wochenbewertungstage übersprungen). */
 export function lastRevealedDay(theme: ThemeSchedule, now: Date): Day | null {
 	let day = addDays(gameDay(now), -1);
 	if (theme.endDate && day > theme.endDate) day = theme.endDate;
+	if (theme.rhythm && theme.rhythm !== 'daily') {
+		// Läuft die Runde von `day` noch, gilt die davor
+		if (roundDay(theme, day) !== day) day = addDays(periodStart(theme.rhythm, day), -1);
+		// Wird diese Runde noch bewertet, gilt ebenfalls die davor
+		if (!isRevealed(day, now, theme.rhythm)) day = addDays(periodStart(theme.rhythm, day), -1);
+		return day >= theme.startDate ? day : null;
+	}
 	for (let i = 0; i < 7 && day >= theme.startDate; i++, day = addDays(day, -1)) {
 		if (!isWeeklyVoteDay(theme, day)) return day;
 	}
@@ -159,6 +241,33 @@ export function formatShortDay(day: Day): string {
 	return shortDayFormat.format(at(day, 12));
 }
 
+const monthFormat = formatter({ month: 'long', year: 'numeric' });
+
+/** Bezeichnung einer Runde: «Mittwoch, 18. November», «Woche bis So., 22. Nov.», «November 2026». */
+export function formatRound(rhythm: Rhythm | undefined, day: Day): string {
+	if (rhythm === 'monthly') return monthFormat.format(at(day, 12));
+	if (rhythm === 'weekly') return `Woche bis ${formatShortDay(day)}`;
+	return formatDay(day);
+}
+
+/** Wie der Sieg einer Runde heisst. */
+export function winLabel(rhythm: Rhythm | undefined): string {
+	if (rhythm === 'monthly') return 'Bild des Monats';
+	return rhythm === 'weekly' ? 'Bild der Woche' : 'Tagessieg';
+}
+
+/** «Foto des Tages», «Foto der Woche», «Foto des Monats» */
+export function photoLabel(rhythm: Rhythm | undefined): string {
+	if (rhythm === 'monthly') return 'Foto des Monats';
+	return rhythm === 'weekly' ? 'Foto der Woche' : 'Foto des Tages';
+}
+
+/** «Jeden Tag ein Foto», «Jede Woche ein Foto», «Jeden Monat ein Foto» */
+export function rhythmLabel(rhythm: Rhythm | undefined): string {
+	if (rhythm === 'monthly') return 'Jeden Monat ein Foto';
+	return rhythm === 'weekly' ? 'Jede Woche ein Foto' : 'Jeden Tag ein Foto';
+}
+
 export function formatTime(date: Date): string {
 	return timeFormat.format(date);
 }
@@ -179,6 +288,7 @@ export function formatDeadline(deadline: Date, now: Date): string {
 	const today = zurichParts(now).date;
 	if (day === today) return `bis ${time} Uhr`;
 	if (day === addDays(today, 1)) return `bis morgen ${time} Uhr`;
+	if (day > addDays(today, 6)) return `bis ${formatShortDay(day)}, ${time} Uhr`;
 	return `bis ${shortWeekdayFormat.format(deadline)} ${time} Uhr`;
 }
 
@@ -193,6 +303,7 @@ export function formatWhen(date: Date, now: Date): string {
 }
 
 interface ThemeSummaryInput {
+	rhythm?: Rhythm;
 	startDate: Day;
 	endDate: Day | null;
 	weeklyVoteDay: number | null;
@@ -208,6 +319,7 @@ export function themeSummary(t: ThemeSummaryInput): string[] {
 			? `${formatShortDay(t.startDate)} – ${formatShortDay(t.endDate)}`
 			: `Ab ${formatShortDay(t.startDate)}, wiederkehrend`
 	];
+	lines.push(rhythmLabel(t.rhythm));
 	if (t.weeklyVoteDay) lines.push(`Wochenbewertung am ${WEEKDAYS[t.weeklyVoteDay - 1]}`);
 	if (t.feedbackDay && t.feedbackTime) {
 		lines.push(

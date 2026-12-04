@@ -10,7 +10,7 @@
  * Einstellung des Verfassers) und wird danach endgültig gelöscht.
  */
 import { error } from '@sveltejs/kit';
-import { and, desc, eq, gt, inArray, isNull, lt, ne, or, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, isNull, lt, ne, notInArray, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import {
 	MAX_MESSAGE_LENGTH,
@@ -47,6 +47,7 @@ import {
 	type Chat,
 	type User
 } from './schema.ts';
+import { hiddenThemeIds, isAllowed, visibleThemes } from './theme-access.ts';
 import { getSettings } from './settings.ts';
 import { UserError } from './errors.ts';
 
@@ -111,7 +112,7 @@ export async function access(chat: Chat, user: User): Promise<{ read: boolean; w
 		return { read: !!m, write: !!m };
 	}
 	const [theme] = await db.select().from(themes).where(eq(themes.id, chat.themeId!));
-	if (!theme) return { read: false, write: false };
+	if (!theme || !(await isAllowed(theme.id, user.id))) return { read: false, write: false };
 	const rows = await db
 		.select({ leftAt: themeMembers.leftAt })
 		.from(themeMembers)
@@ -171,7 +172,7 @@ export async function listChats(user: User): Promise<ChatSummary[]> {
 		.select({ theme: themes, leftAt: themeMembers.leftAt })
 		.from(themeMembers)
 		.innerJoin(themes, eq(themeMembers.themeId, themes.id))
-		.where(eq(themeMembers.userId, user.id));
+		.where(and(eq(themeMembers.userId, user.id), visibleThemes(user.id)));
 	const themeIds = new Set<number>();
 	for (const { theme, leftAt } of memberThemes) {
 		const endedWith = theme.endedAt && leftAt && leftAt.getTime() === theme.endedAt.getTime();
@@ -687,6 +688,7 @@ export async function applyUserRetention(userId: number, days: number) {
 
 /** Erwähnungen der letzten Tage, noch ungelesen. */
 export async function recentMentions(user: User, since: Date) {
+	const hidden = await hiddenThemeIds(user.id);
 	return db
 		.select({
 			messageId: messages.id,
@@ -707,6 +709,7 @@ export async function recentMentions(user: User, since: Date) {
 				eq(messageMentions.userId, user.id),
 				gt(messages.createdAt, since),
 				isNull(messages.deletedAt),
+				hidden.length ? or(isNull(chats.themeId), notInArray(chats.themeId, hidden)) : undefined,
 				or(isNull(chatReads.lastReadId), gt(messages.id, chatReads.lastReadId)),
 				visibleTo(user.id)
 			)

@@ -20,7 +20,14 @@
 		{#if theme.description}<p>{theme.description}</p>{/if}
 		<ul class="facts muted">
 			{#each themeSummary(theme) as line (line)}<li>{line}</li>{/each}
-			<li>Jeden Tag: Upload bis 20:00 Uhr, Bewertung bis 05:00 Uhr, dann das Resultat.</li>
+			<li>
+				{theme.rhythm === 'monthly'
+					? 'Am letzten Tag des Monats:'
+					: theme.rhythm === 'weekly'
+						? 'Jeden Sonntag:'
+						: 'Jeden Tag:'} Upload bis 20:00 Uhr, Bewertung
+				{theme.rhythm === 'monthly' ? 'drei Tage lang' : 'bis 05:00 Uhr'}, dann das Resultat.
+			</li>
 		</ul>
 	</section>
 

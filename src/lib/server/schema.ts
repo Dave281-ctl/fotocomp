@@ -16,6 +16,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import type { ChatKind, ChatNotifyPrefs } from '../chat-rules.ts';
 import type { NotifyPrefs } from '../notify.ts';
+import type { Rhythm } from '../schedule.ts';
 import type { PhotoExif } from '../types.ts';
 
 export type { PhotoExif };
@@ -105,6 +106,10 @@ export const themes = pgTable('themes', {
 	startDate: date('start_date').notNull(),
 	/** Leer = wiederkehrendes Thema ohne festes Ende. */
 	endDate: date('end_date'),
+	/** Nur für ausgewählte Personen (siehe theme_access), sonst für alle. */
+	restricted: boolean('restricted').notNull().default(false),
+	/** Wie oft eine Runde stattfindet (siehe schedule.ts). */
+	rhythm: text('rhythm').$type<Rhythm>().notNull().default('daily'),
 	/** Wochentag der Wochenbewertung, ISO: 1 = Montag … 7 = Sonntag. Leer = keine. */
 	weeklyVoteDay: smallint('weekly_vote_day'),
 	/** Automatische Feedback-Runden: Wochentag (ISO), Startzeit «HH:MM», Dauer in Stunden. */
@@ -118,6 +123,22 @@ export const themes = pgTable('themes', {
 	isDemo: boolean('is_demo').notNull().default(false),
 	createdAt: createdAt()
 });
+
+/** Wer ein Thema «nur für Einzelne» sehen und dabei mitmachen darf. */
+export const themeAccess = pgTable(
+	'theme_access',
+	{
+		themeId: integer('theme_id')
+			.notNull()
+			.references(() => themes.id, { onDelete: 'cascade' }),
+		userId: integer('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		/** Antwort auf die Einladung, leer = noch offen. */
+		answer: text('answer').$type<'accepted' | 'declined'>()
+	},
+	(t) => [primaryKey({ columns: [t.themeId, t.userId] })]
+);
 
 export const themeMembers = pgTable(
 	'theme_members',

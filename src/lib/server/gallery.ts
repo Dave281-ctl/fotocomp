@@ -1,8 +1,16 @@
-import { and, eq, inArray, lte, sql } from 'drizzle-orm';
-import { addDays, gameDay, isPhotoPublic, isRevealed, themePhase } from '../schedule.ts';
+import { and, eq, inArray, notInArray, sql } from 'drizzle-orm';
+import {
+	gameDay,
+	isPhotoPublic,
+	isRevealed,
+	openVoting,
+	revealDelay,
+	type ThemeSchedule
+} from '../schedule.ts';
 import { dailyWinners, rankDaily, weeklyWinners } from '../scoring.ts';
 import { db } from './db.ts';
 import { photos, themes, users, votes, weeklyVotes, type Photo, type User } from './schema.ts';
+import { canSeeTheme, hiddenThemeIds } from './theme-access.ts';
 import { isMember } from './themes.ts';
 import type { FeedPhoto } from '../types.ts';
 import { groupByWeek, isWow, weekStart } from '../wow.ts';
@@ -57,6 +65,14 @@ export async function decorate(
 				)
 			)
 	).filter((p) => groups.has(groupKey(p)));
+	const rhythms = new Map(
+		(
+			await db
+				.select({ id: themes.id, rhythm: themes.rhythm })
+				.from(themes)
+				.where(inArray(themes.id, [...new Set(rows.map((r) => r.themeId))]))
+		).map((r) => [r.id, r.rhythm])
+	);
 	const voteRows = await db
 		.select({ photoId: votes.photoId, voterId: votes.voterId, stars: votes.stars })
 		.from(votes)
@@ -71,7 +87,8 @@ export async function decorate(
 	const result: FeedPhoto[] = [];
 	for (const [key, groupRows] of Map.groupBy(rows, groupKey)) {
 		const day = groupRows[0].day;
-		const revealed = isRevealed(day, now);
+		const rhythm = rhythms.get(groupRows[0].themeId) ?? 'daily';
+		const revealed = isRevealed(day, now, rhythm);
 		const ranking = revealed
 			? new Map(
 					rankDaily(
@@ -102,6 +119,7 @@ export async function decorate(
 				votes: ranked?.votes ?? null,
 				rank: ranked?.rank ?? null,
 				themeId: r.themeId,
+				rhythm,
 				badge: ranked?.rank === 1 && ranked.votes ? 'day' : null
 			};
 		});
@@ -128,8 +146,12 @@ export async function getDayPhotos(themeId: number, day: string, viewerId: numbe
 
 // --------------------------------------------------------------- Galerie
 
-/** Tagessieger und Wochenfotos aller enthüllten Tage bis `lastDay`. */
-export async function getWinners(lastDay: string, now: Date) {
+/** Bedingung für Abfragen auf `photos` mit `themes`: nur enthüllte Runden. */
+export const revealedPhotos = (now: Date) =>
+	sql`${photos.day} + (case when ${themes.rhythm} = 'monthly' then ${sql.raw(String(revealDelay('monthly')))} else ${sql.raw(String(revealDelay('daily')))} end) <= ${gameDay(now)}::date`;
+
+/** Tagessieger und Wochenfotos aller enthüllten Runden. */
+export async function getWinners(now: Date) {
 	const daily = await db
 		.select({
 			photoId: photos.id,
@@ -140,7 +162,8 @@ export async function getWinners(lastDay: string, now: Date) {
 		})
 		.from(photos)
 		.innerJoin(votes, eq(votes.photoId, photos.id))
-		.where(lte(photos.day, lastDay))
+		.innerJoin(themes, eq(photos.themeId, themes.id))
+		.where(revealedPhotos(now))
 		.groupBy(photos.id);
 
 	const weekly = await db
@@ -176,8 +199,9 @@ const WOW_WEEKS = 4;
  * `before`: nur Wochen vor diesem Montag (zum Nachladen).
  */
 export async function getWowGallery(viewerId: number, now: Date, before?: string) {
-	const lastDay = addDays(gameDay(now), -1);
-	const badges = await getWinners(lastDay, now);
+	const badges = await getWinners(now);
+
+	const hidden = await hiddenThemeIds(viewerId);
 
 	// Kandidaten: Sieger und gut bewertete Fotos
 	const stats = await db
@@ -189,7 +213,8 @@ export async function getWowGallery(viewerId: number, now: Date, before?: string
 		})
 		.from(photos)
 		.leftJoin(votes, eq(votes.photoId, photos.id))
-		.where(lte(photos.day, lastDay))
+		.innerJoin(themes, eq(photos.themeId, themes.id))
+		.where(and(revealedPhotos(now), hidden.length ? notInArray(photos.themeId, hidden) : undefined))
 		.groupBy(photos.id);
 	const candidates = stats.filter((r) => isWow({ ...r, badge: badges.get(r.id) ?? null }));
 
@@ -220,20 +245,15 @@ export async function getWowGallery(viewerId: number, now: Date, before?: string
 }
 
 /** Darf der User dieses Foto sehen? */
-export function canSeePhoto(photo: Photo, user: User, now: Date) {
+export async function canSeePhoto(photo: Photo, user: User, now: Date) {
+	if (!(await canSeeTheme(photo.themeId, user))) return false;
 	return photo.userId === user.id || user.role === 'admin' || isPhotoPublic(photo.day, now);
 }
 
 /** Darf der User dieses Foto jetzt mit Sternen bewerten? */
-export async function canVote(
-	photo: Photo,
-	user: User,
-	themeSchedule: Parameters<typeof themePhase>[0],
-	now: Date
-) {
+export async function canVote(photo: Photo, user: User, themeSchedule: ThemeSchedule, now: Date) {
 	if (photo.userId === user.id) return false;
-	const phase = themePhase(themeSchedule, now);
-	if (phase.kind !== 'voting' || phase.day !== photo.day) return false;
+	if (openVoting(themeSchedule, now)?.day !== photo.day) return false;
 	return isMember(photo.themeId, user.id);
 }
 

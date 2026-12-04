@@ -27,10 +27,14 @@ import {
 	VOTING_START_HOUR,
 	addDays,
 	at,
+	formatDay,
+	formatDeadline,
 	formatTime,
 	gameDay,
+	isReminderDay,
 	isWeeklyVoteDay,
 	lastRevealedDay,
+	revealDelay,
 	themePhase,
 	zurichParts
 } from '../schedule.ts';
@@ -41,6 +45,7 @@ import { config } from './config.ts';
 import { db } from './db.ts';
 import { getParticipation } from './feedback.ts';
 import { getWinners } from './gallery.ts';
+import { pushInvitations } from './invitations.ts';
 import { sendMail } from './mail.ts';
 import { findPhoto } from './photos.ts';
 import { sendPush, usersWithPush } from './push.ts';
@@ -72,7 +77,10 @@ let purgeTimer: ReturnType<typeof setInterval> | undefined;
 
 export function startJobs() {
 	if (timer) return;
-	const run = () => runNotifications(now()).catch((e) => console.error('Benachrichtigungen:', e));
+	const run = async () => {
+		await runNotifications(now()).catch((e) => console.error('Benachrichtigungen:', e));
+		await pushInvitations(now()).catch((e) => console.error('Einladungen:', e));
+	};
 	timer = setInterval(run, INTERVAL);
 	setTimeout(run, 10_000).unref();
 	// Abgelaufene Chatnachrichten endgültig löschen
@@ -172,7 +180,12 @@ async function collectEvents(t: Date): Promise<ThemeEvent[]> {
 					at: at(today, VOTING_START_HOUR),
 					path: '/bewerten',
 					key: `voting:${theme.id}:${today}`,
-					event: { kind: 'voting', theme: theme.title, photos: owners.length },
+					event: {
+						kind: 'voting',
+						theme: theme.title,
+						photos: owners.length,
+						until: formatDeadline(phase.endsAt, t)
+					},
 					owners
 				});
 			}
@@ -183,6 +196,22 @@ async function collectEvents(t: Date): Promise<ThemeEvent[]> {
 			const morning = { ...base, at: at(today, DAY_START_HOUR) };
 			const yesterday = addDays(today, -1);
 			const resultDay = lastRevealedDay(theme, t);
+			// Wöchentlich/monatlich: eine einzige Upload-Erinnerung kurz vor dem Ende der Runde
+			if (phase.kind === 'upload' && isReminderDay(theme, today)) {
+				const { day } = phase;
+				events.push({
+					...morning,
+					path: `${themePath}/hochladen`,
+					key: `uploadSoon:${theme.id}:${day}`,
+					event: {
+						kind: 'upload',
+						themes: [theme.title],
+						until: `${formatDay(day)}, ${formatTime(phase.endsAt)}`,
+						rhythm: theme.rhythm
+					},
+					filter: async (userId) => !(await findPhoto(userId, theme.id, day))
+				});
+			}
 			if (phase.kind === 'weekly') {
 				events.push({
 					...morning,
@@ -196,11 +225,16 @@ async function collectEvents(t: Date): Promise<ThemeEvent[]> {
 					key: `weeklyResult:${theme.id}:${yesterday}`,
 					event: { kind: 'weeklyResult', theme: theme.title }
 				});
-			} else if (resultDay && (await dayPhotoOwners(theme.id, resultDay)).length > 0) {
+			} else if (
+				resultDay &&
+				// Nur am Morgen der Enthüllung, sonst käme das Monatsresultat jeden Tag in Frage
+				(theme.rhythm === 'daily' || addDays(resultDay, revealDelay(theme.rhythm)) === today) &&
+				(await dayPhotoOwners(theme.id, resultDay)).length > 0
+			) {
 				events.push({
 					...morning,
 					key: `result:${theme.id}:${resultDay}`,
-					event: { kind: 'result', theme: theme.title, day: resultDay }
+					event: { kind: 'result', theme: theme.title, day: resultDay, rhythm: theme.rhythm }
 				});
 			}
 		}
@@ -335,7 +369,7 @@ async function highlightData(userId: number, t: Date, winners: Winners) {
 	}
 
 	const mine = await db
-		.select({ id: photos.id, day: photos.day, theme: themes.title })
+		.select({ id: photos.id, day: photos.day, theme: themes.title, rhythm: themes.rhythm })
 		.from(photos)
 		.innerJoin(themes, eq(photos.themeId, themes.id))
 		.where(and(eq(photos.userId, userId), gte(photos.day, since)))
@@ -350,6 +384,7 @@ async function highlightData(userId: number, t: Date, winners: Winners) {
 			kind: badge,
 			day: p.day,
 			theme: p.theme,
+			rhythm: p.rhythm,
 			average: stars.length ? stars.reduce((a, b) => a + b, 0) / stars.length : null
 		};
 		claims.win = `hl:win:${p.id}`;
@@ -359,7 +394,7 @@ async function highlightData(userId: number, t: Date, winners: Winners) {
 	const streakKey = `hl:streak:${userId}:${today}`;
 	if (!(await isClaimed(streakKey))) {
 		data.streak = uploadStreak(
-			mine.map((p) => p.day),
+			mine.filter((p) => p.rhythm === 'daily').map((p) => p.day),
 			today
 		);
 		claims.streak = streakKey;
@@ -369,10 +404,11 @@ async function highlightData(userId: number, t: Date, winners: Winners) {
 
 // --------------------------------------------------------------- Versand
 
-/** Upload-Hinweis für die Morgenmail: alle Themen, in denen heute noch ein Foto fehlt. */
+/** Upload-Hinweis für die Morgenmail: alle täglichen Themen, in denen heute noch ein Foto fehlt. */
 async function uploadEvent(userId: number, t: Date) {
 	const open: { id: number; title: string; endsAt: Date }[] = [];
 	for (const { theme } of await getMemberships(userId)) {
+		if (theme.rhythm !== 'daily') continue; // eigene Erinnerung, siehe collectEvents
 		const phase = await getPhase(theme, t);
 		if (phase.kind !== 'upload' || (await findPhoto(userId, theme.id, phase.day))) continue;
 		open.push({ id: theme.id, title: theme.title, endsAt: phase.endsAt });
@@ -483,7 +519,7 @@ export async function runNotifications(t: Date) {
 		const items = personal(fresh, userId);
 		if (morning && person.prefs.upload.mail) items.push(...(await uploadEvent(userId, t)));
 
-		winners ??= await getWinners(addDays(gameDay(t), -1), t);
+		winners ??= await getWinners(t);
 		const { data, claims } = await highlightData(userId, t, winners);
 		const highlight = pickHighlight(data, slot, gameDay(t));
 		const used = claims[highlight.kind as keyof typeof claims];

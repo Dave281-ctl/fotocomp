@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Trophy } from '@lucide/svelte';
 	import { photoSrc } from '../media.ts';
-	import { formatDay } from '../schedule.ts';
+	import { formatRound, winLabel } from '../schedule.ts';
 	import type { FeedPhoto } from '../types.ts';
 
 	/** Alle Fotos eines Themas nach Tag, als dichtes Raster. Antippen öffnet die Fokus-Ansicht. */
@@ -11,13 +11,16 @@
 <div class="stack" style="--gap: 28px">
 	{#each days as group (group.day)}
 		<section id="tag-{group.day}" class="stack" style="--gap: 10px">
-			<h3 class="muted">{formatDay(group.day)}</h3>
+			<h3 class="muted">{formatRound(group.photos[0]?.rhythm, group.day)}</h3>
 			<div class="grid">
 				{#each group.photos as photo (photo.id)}
 					<a class="tile" href="/foto/{photo.id}" aria-label="Foto ansehen">
 						<img src={photoSrc(photo.id, 480)} alt="" loading="lazy" />
 						{#if photo.badge}
-							<span class="award" title={photo.badge === 'week' ? 'Wochenfoto' : 'Tagessieg'}>
+							<span
+								class="award"
+								title={photo.badge === 'week' ? 'Wochenfoto' : winLabel(photo.rhythm)}
+							>
 								<Trophy size={12} />
 							</span>
 						{/if}

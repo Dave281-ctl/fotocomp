@@ -1,0 +1,1 @@
+ALTER TABLE "themes" ADD COLUMN "rhythm" text DEFAULT 'daily' NOT NULL;

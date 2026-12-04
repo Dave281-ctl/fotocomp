@@ -2,6 +2,7 @@
 	import '@fontsource-variable/manrope';
 	import '@fontsource-variable/inter';
 	import '../app.css';
+	import Invitations from '#lib/components/Invitations.svelte';
 	import Nav from '#lib/components/Nav.svelte';
 	import PortraitOnly from '#lib/components/PortraitOnly.svelte';
 	import PullToRefresh from '#lib/components/PullToRefresh.svelte';
@@ -31,6 +32,7 @@
 	<Nav user={data.user} openTasks={data.openTasks} viewingAs={data.viewingAs} />
 	<StatusBar />
 	<PullToRefresh />
+	<Invitations invitations={data.invitations} />
 	{#if data.pushKey}<PushPrompt pushKey={data.pushKey} />{/if}
 {/if}
 

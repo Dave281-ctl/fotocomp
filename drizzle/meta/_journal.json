@@ -64,6 +64,27 @@
       "when": 1795961010231,
       "tag": "0008_beispieldaten",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796288389834,
+      "tag": "0009_rhythmus",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796288536714,
+      "tag": "0010_themen_fuer_einzelne",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796288883350,
+      "tag": "0011_einladungen",
+      "breakpoints": true
     }
   ]
 }

@@ -10,7 +10,7 @@ import {
 import { chatExcerpt } from '#lib/chat-rules.ts';
 import { recentMentions } from '#lib/server/chat.ts';
 import { seenEnough } from '#lib/server/news-views.ts';
-import { NEWS_DAYS, themeNews, themeTasks } from '#lib/server/theme-status.ts';
+import { NEWS_DAYS, isFarOff, themeNews, themeTasks } from '#lib/server/theme-status.ts';
 import type { NewsItem } from '#lib/types.ts';
 import { now } from '#lib/server/time.ts';
 import { getMemberships, getPhase } from '#lib/server/themes.ts';
@@ -29,7 +29,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const groups = await Promise.all(
 		memberships.map(async ({ theme }) => {
 			const phase = themePhase(theme, t);
-			const tasks = await themeTasks(theme, user, t);
+			const tasks = (await themeTasks(theme, user, t)).filter((task) => !isFarOff(task, t));
 			const news = await themeNews(theme, user, t, user.newsSeenAt);
 			const open = tasks.filter((task) => !task.done);
 			// «Wer hat schon»: nur solange hochgeladen wird

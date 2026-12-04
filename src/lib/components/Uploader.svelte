@@ -133,7 +133,7 @@
 			</span>
 		{:else}
 			<ImagePlus size={36} strokeWidth={1.2} />
-			<span class="title">{replacing ? 'Anderes Foto wählen' : 'Foto des Tages wählen'}</span>
+			<span class="title">{replacing ? 'Anderes Foto wählen' : 'Foto wählen'}</span>
 			<span class="muted small">
 				Antippen oder hierher ziehen · JPEG, HEIC, PNG, WebP oder RAW (z.B. DNG) bis {maxMb} MB
 			</span>

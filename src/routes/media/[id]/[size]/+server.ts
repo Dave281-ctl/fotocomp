@@ -8,6 +8,7 @@ import { isPhotoPublic } from '#lib/schedule.ts';
 import { db } from '#lib/server/db.ts';
 import { originalFile, THUMB_SIZES, thumbFile, type ThumbSize } from '#lib/server/photos.ts';
 import { photos } from '#lib/server/schema.ts';
+import { canSeeTheme } from '#lib/server/theme-access.ts';
 import { now } from '#lib/server/time.ts';
 import type { RequestHandler } from './$types';
 
@@ -30,6 +31,8 @@ export const GET: RequestHandler = async ({ params, locals }) => {
 	const isOwner = photo.userId === user.id;
 	const isAdmin = user.role === 'admin';
 	if (!isOwner && !isAdmin && !isPhotoPublic(photo.day, now())) error(404);
+	// Eigene Fotos bleiben abrufbar, auch wenn man beim Thema nicht mehr dabei ist
+	if (!isOwner && !(await canSeeTheme(photo.themeId, user))) error(404);
 
 	let file: string;
 	let type: string;

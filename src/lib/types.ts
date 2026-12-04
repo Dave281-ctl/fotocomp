@@ -1,4 +1,5 @@
 /** Gemeinsame Typen für Server und Browser. */
+import type { Rhythm } from './schedule.ts';
 
 /** Für Fotografen interessante Metadaten aus dem EXIF. */
 export interface PhotoExif {
@@ -32,6 +33,8 @@ export interface FeedPhoto {
 	votes: number | null;
 	rank: number | null;
 	themeId: number;
+	/** Rhythmus des Themas (für die Bezeichnung der Runde und des Siegs). */
+	rhythm: Rhythm;
 	/** Auszeichnung: Tagessieg oder Wochenfoto (nur nach der Enthüllung). */
 	badge: 'day' | 'week' | null;
 	/** Nur in der Galerie gesetzt, um das Thema neben dem Namen zu zeigen. */
@@ -48,6 +51,15 @@ export interface Task {
 	href: string;
 	/** Frist, nach der sich die Dringlichkeit richtet */
 	due: Date | null;
+}
+
+/** Offene Einladung zu einem Thema «nur für Einzelne». */
+export interface ThemeInvitation {
+	themeId: number;
+	title: string;
+	by: string | null;
+	/** z.B. «Jeden Monat ein Foto» */
+	summary: string;
 }
 
 /** Eine Neuigkeit in einem Thema (Heute). */

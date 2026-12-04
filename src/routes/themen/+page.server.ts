@@ -2,7 +2,9 @@ import { desc } from 'drizzle-orm';
 import { themePhase } from '#lib/schedule.ts';
 import { db } from '#lib/server/db.ts';
 import { themes } from '#lib/server/schema.ts';
+import { URGENT_MS } from '#lib/server/theme-status.ts';
 import { themeTabs } from '#lib/server/theme-tabs.ts';
+import { visibleThemes } from '#lib/server/theme-access.ts';
 import { now } from '#lib/server/time.ts';
 import { themeCovers } from '#lib/server/covers.ts';
 import { findPhoto } from '#lib/server/photos.ts';
@@ -14,7 +16,11 @@ export const load: PageServerLoad = async ({ locals }) => {
 	const t = now();
 	const tabs = await themeTabs(user, t);
 	const mine = new Set(tabs.map((tab) => tab.id));
-	const all = await db.select().from(themes).orderBy(desc(themes.startDate));
+	const all = await db
+		.select()
+		.from(themes)
+		.where(visibleThemes(user.id))
+		.orderBy(desc(themes.startDate));
 	const covers = await themeCovers(
 		all.map((theme) => theme.id),
 		user.id,
@@ -26,7 +32,11 @@ export const load: PageServerLoad = async ({ locals }) => {
 			const isMine = mine.has(theme.id);
 			// «Dein Foto fehlt»: eigenes Thema, Upload offen, noch kein Foto
 			const phase = isMine ? await getPhase(theme, t) : null;
-			const missing = phase?.kind === 'upload' && !(await findPhoto(user.id, theme.id, phase.day));
+			const missing =
+				phase?.kind === 'upload' &&
+				// Wochen- und Monatsfotos erst kurz vor der Frist anmahnen
+				phase.endsAt.getTime() - t.getTime() < URGENT_MS &&
+				!(await findPhoto(user.id, theme.id, phase.day));
 			return {
 				id: theme.id,
 				title: theme.title,

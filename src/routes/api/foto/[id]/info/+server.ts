@@ -12,7 +12,7 @@ export const GET: RequestHandler = async ({ params, locals }) => {
 	const [photo] = Number.isInteger(id)
 		? await db.select().from(photos).where(eq(photos.id, id))
 		: [];
-	if (!photo || !canSeePhoto(photo, locals.user!, now())) error(404);
+	if (!photo || !(await canSeePhoto(photo, locals.user!, now()))) error(404);
 	const { make, model, lens, focalLength, focalLength35, aperture, exposureTime, iso, takenAt } =
 		photo.exif;
 	const exif = {

@@ -4,6 +4,7 @@
 	import Avatar from '#lib/components/Avatar.svelte';
 	import InstallHint from '#lib/components/InstallHint.svelte';
 	import { photoSrc, photoSrcset } from '#lib/media.ts';
+	import { winLabel } from '#lib/schedule.ts';
 	import type { Task } from '#lib/types.ts';
 	import type { PageProps } from './$types';
 
@@ -88,12 +89,12 @@
 			src={photoSrc(data.hero.photoId, 1200)}
 			srcset={photoSrcset(data.hero.photoId)}
 			sizes="(max-width: 600px) 100vw, 600px"
-			alt="Tagessieg von {data.hero.userName} im Thema {data.hero.themeTitle}"
+			alt="{winLabel(data.hero.rhythm)} von {data.hero.userName} im Thema {data.hero.themeTitle}"
 		/>
 		<span class="shade" aria-hidden="true"></span>
 		<span class="date">{data.shortDay}</span>
 		<span class="caption">
-			<span class="kicker">Tagessieg · {data.hero.themeTitle}</span>
+			<span class="kicker">{winLabel(data.hero.rhythm)} · {data.hero.themeTitle}</span>
 			<span class="name">{data.hero.userName}</span>
 			<span class="score">
 				<Star size={15} fill="currentColor" strokeWidth={0} />

@@ -3,6 +3,7 @@ import { avatarVersions } from '#lib/server/avatars.ts';
 import { unreadTotal } from '#lib/server/chat.ts';
 import { config } from '#lib/server/config.ts';
 import { BACK_COOKIE } from '#lib/server/demo/view-as.ts';
+import { pendingInvitations } from '#lib/server/invitations.ts';
 import { openTaskCount } from '#lib/server/theme-status.ts';
 import { now } from '#lib/server/time.ts';
 import { vapidPublicKey } from '#lib/server/push.ts';
@@ -33,6 +34,8 @@ export const load: LayoutServerLoad = async ({ locals, url, depends, cookies }) 
 		chatUnread: user ? await unreadTotal(user) : 0,
 		// Offene Aufgaben (Hochladen, Bewerten …) für den Zähler bei «Heute»
 		openTasks: user ? await openTaskCount(user, now()) : 0,
+		// Fenster «Einladung» beim Öffnen (nicht während der Einführung)
+		invitations: user?.onboardedAt ? await pendingInvitations(user.id, now()) : [],
 		repoUrl: REPO_URL
 	};
 };

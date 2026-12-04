@@ -3,7 +3,7 @@
  * jüngsten enthüllten Tags. Fotos des laufenden Tags bleiben verborgen.
  */
 import { sql } from 'drizzle-orm';
-import { addDays, gameDay } from '../schedule.ts';
+import { gameDay, revealDelay } from '../schedule.ts';
 import { db } from './db.ts';
 
 /**
@@ -16,15 +16,16 @@ export async function themeCovers(
 	now: Date
 ): Promise<Map<number, number>> {
 	if (themeIds.length === 0) return new Map();
-	const lastDay = addDays(gameDay(now), -1);
+	const revealed = sql`(p.day + (case when t.rhythm = 'monthly' then ${sql.raw(String(revealDelay('monthly')))} else ${sql.raw(String(revealDelay('daily')))} end) <= ${gameDay(now)}::date)`;
 	const rows = await db.execute<{ theme_id: number; photo_id: number }>(sql`
 		select distinct on (p.theme_id) p.theme_id, p.id as photo_id
 		from photos p
+		join themes t on t.id = p.theme_id
 		left join votes v on v.photo_id = p.id
 		where p.theme_id in ${sql.raw(`(${themeIds.filter(Number.isInteger).join(',')})`)}
-			and (p.day <= ${lastDay} or p.user_id = ${viewerId})
-		group by p.id
-		order by p.theme_id, (p.day <= ${lastDay}) desc, p.day desc, avg(v.stars) desc nulls last, count(v.stars) desc, p.id
+			and (${revealed} or p.user_id = ${viewerId})
+		group by p.id, t.rhythm
+		order by p.theme_id, ${revealed} desc, p.day desc, avg(v.stars) desc nulls last, count(v.stars) desc, p.id
 	`);
 	return new Map(rows.map((r) => [Number(r.theme_id), Number(r.photo_id)]));
 }

@@ -1,26 +1,21 @@
 <script lang="ts">
 	import { Crown, Expand, Trophy } from '@lucide/svelte';
 	import { photoSrc, photoSrcset } from '../media.ts';
+	import { winLabel } from '../schedule.ts';
 	import type { FeedPhoto } from '../types.ts';
 	import Avatar from './Avatar.svelte';
-	import Stars from './Stars.svelte';
 
 	let {
 		photos,
-		voting = false,
 		picks,
 		onopen,
-		onrate,
 		onpick,
 		themeHref
 	}: {
 		photos: FeedPhoto[];
-		/** Bewertungsmodus: Namen verborgen, Sterne unter jedem fremden Foto. */
-		voting?: boolean;
 		/** Wochenbewertung: gewählte Foto-IDs in der Reihenfolge der Plätze. */
 		picks?: number[];
 		onopen: (index: number) => void;
-		onrate?: (photo: FeedPhoto, stars: number) => void;
 		onpick?: (photo: FeedPhoto) => void;
 		/** Galerie: Thema neben dem Namen zeigen, mit Link zum Filtern. */
 		themeHref?: (themeId: number) => string;
@@ -53,12 +48,12 @@
 					style="aspect-ratio: {ratio}"
 				/>
 				{#if place}<span class="place">{place}</span>{/if}
-				{#if photo.badge && !voting && !picking}
+				{#if photo.badge && !picking}
 					<span class="award" class:week={photo.badge === 'week'}>
 						{#if photo.badge === 'week'}
 							<Crown size={13} strokeWidth={2} /> Wochenfoto
 						{:else}
-							<Trophy size={13} strokeWidth={2} /> Tagessieg
+							<Trophy size={13} strokeWidth={2} /> {winLabel(photo.rhythm)}
 						{/if}
 					</span>
 				{/if}
@@ -69,9 +64,7 @@
 				</button>
 			{/if}
 			<figcaption>
-				{#if voting && !photo.isOwn}
-					<Stars value={photo.myStars} onrate={(s) => onrate?.(photo, s)} />
-				{:else if photo.userName}
+				{#if photo.userName}
 					<div class="who">
 						<a class="person" href={photo.userId ? `/person/${photo.userId}` : `/foto/${photo.id}`}>
 							<Avatar name={photo.userName} id={photo.userId} />

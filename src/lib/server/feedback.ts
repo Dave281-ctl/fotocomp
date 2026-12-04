@@ -13,6 +13,7 @@ import {
 	type Theme,
 	type User
 } from './schema.ts';
+import { canSeeTheme } from './theme-access.ts';
 import { isMember } from './themes.ts';
 
 export type FeedbackRound = typeof feedbackRounds.$inferSelect;
@@ -46,6 +47,7 @@ export async function getFeedback(photo: Photo, viewer: User) {
  */
 export async function canGiveFeedback(photo: Photo, viewer: User, now: Date) {
 	if (photo.userId === viewer.id || !isPhotoPublic(photo.day, now)) return false;
+	if (!(await canSeeTheme(photo.themeId, viewer))) return false;
 	if (photo.feedbackWanted) return true;
 	const round = await getActiveRound(photo.themeId, now);
 	if (!round || !inRoundScope(round, photo.day)) return false;
