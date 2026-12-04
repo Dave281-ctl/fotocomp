@@ -51,5 +51,7 @@ export const actions: Actions = {
 		// Admins können das Thema verwalten, mitmachen nur, wenn sie ausgewählt sind
 		if (!(await isAllowed(theme.id, locals.user!.id))) return fail(403);
 		await joinTheme(theme.id, locals.user!.id);
+		// Auch aus der Themenliste: danach direkt das Thema zeigen
+		redirect(303, `/themen/${theme.id}`);
 	}
 };
