@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { enhance } from '$app/forms';
 	import { Plus, Search } from '@lucide/svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import { photoSrc } from '#lib/media.ts';
@@ -79,7 +80,10 @@
 			{:else if t.phase === 'ended'}
 				<a class="soft" href="/themen/{t.id}">Ansehen</a>
 			{:else}
-				<a class="outline" href="/themen/{t.id}/details">Mitmachen</a>
+				<!-- Direkt beitreten, danach geht es zum Thema -->
+				<form method="POST" action="/themen/{t.id}?/join" use:enhance>
+					<button class="outline">Mitmachen</button>
+				</form>
 			{/if}
 		</li>
 	{/snippet}
@@ -359,8 +363,12 @@
 		padding: 9px 14px;
 		border-radius: var(--radius-sm);
 		border: 1.5px solid var(--edge);
+		background: none;
+		color: inherit;
+		font: inherit;
 		font-size: 14px;
 		font-weight: 700;
+		cursor: pointer;
 	}
 
 	.soft {
