@@ -12,8 +12,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 	if (!(await canCreateTheme(locals.user!))) error(403, 'Nur Admins dürfen Themen erstellen.');
 	return {
 		today: gameDay(now()),
-		// Nur Admins wählen aus, wer mitmachen darf
-		people: locals.user!.role === 'admin' ? await selectablePeople() : null
+		// Wer ein Thema erstellt, wählt aus, wer mitmachen darf
+		people: await selectablePeople()
 	};
 };
 
@@ -23,16 +23,16 @@ export const actions: Actions = {
 		if (!(await canCreateTheme(user))) error(403);
 		const data = await request.formData();
 		const { values, error: message } = parseThemeForm(data);
-		const picked = user.role === 'admin' ? parseAccess(data) : null;
-		const problem = message ?? picked?.error;
-		if (problem) return fail(400, { values, access: picked?.access, error: problem });
+		const picked = parseAccess(data);
+		const problem = message ?? picked.error;
+		if (problem) return fail(400, { values, access: picked.access, error: problem });
 
 		const theme = await db.transaction(async (tx) => {
 			const [row] = await tx
 				.insert(themes)
 				.values({ ...values, createdBy: user.id })
 				.returning();
-			if (picked) await saveAccess(tx, row.id, user.id, picked.access);
+			await saveAccess(tx, row.id, user.id, picked.access, user.id);
 			return row;
 		});
 		// Wer ein Thema erstellt, macht automatisch mit.

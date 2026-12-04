@@ -69,12 +69,18 @@ export async function hasPhotos(themeId: number) {
  * Speichert ein bearbeitetes Thema. Verschiebt ein neues Enddatum den Rundentag
  * der laufenden Runde, ziehen die schon hochgeladenen Fotos mit.
  */
-export async function updateTheme(theme: Theme, values: ThemeInput, t: Date, access?: AccessInput) {
+export async function updateTheme(
+	theme: Theme,
+	values: ThemeInput,
+	t: Date,
+	by: number,
+	access?: AccessInput
+) {
 	const before = themePhase(theme, t);
 	const after = themePhase({ ...theme, ...values }, t);
 	await db.transaction(async (tx) => {
 		await tx.update(themes).set(values).where(eq(themes.id, theme.id));
-		if (access) await saveAccess(tx, theme.id, theme.createdBy, access);
+		if (access) await saveAccess(tx, theme.id, theme.createdBy, access, by);
 		if (
 			values.rhythm !== 'daily' &&
 			before.kind === 'upload' &&

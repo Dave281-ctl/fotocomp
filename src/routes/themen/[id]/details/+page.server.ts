@@ -1,8 +1,27 @@
 import { error, fail, redirect } from '@sveltejs/kit';
+import { canInvite } from '#lib/invite-rules.ts';
 import { endRound, getCurrentRound, startManualRound } from '#lib/server/feedback.ts';
+import { pushInvitationsSoon } from '#lib/server/invitations.ts';
+import type { Theme, User } from '#lib/server/schema.ts';
+import { addInvitations, invitablePeople } from '#lib/server/theme-access.ts';
 import { now } from '#lib/server/time.ts';
-import { canManageTheme, endTheme, getTheme, listMembers, themePhase } from '#lib/server/themes.ts';
+import {
+	canManageTheme,
+	endTheme,
+	getTheme,
+	isMember,
+	listMembers,
+	themePhase
+} from '#lib/server/themes.ts';
 import type { Actions, PageServerLoad } from './$types';
+
+/** Darf diese Person gerade weitere Leute zum Thema einladen? */
+async function mayInvite(user: User, theme: Theme) {
+	return canInvite(user, theme, {
+		isMember: await isMember(theme.id, user.id),
+		isOpen: themePhase(theme, now()).kind !== 'ended'
+	});
+}
 
 export const load: PageServerLoad = async ({ params, locals }) => {
 	const theme = await getTheme(Number(params.id), locals.user!);
@@ -13,11 +32,22 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		round,
 		roundActive: !!round && round.startsAt <= t,
 		ended,
-		members: await listMembers(theme.id)
+		members: await listMembers(theme.id),
+		// Wer noch nicht eingeladen ist – nur, wenn man einladen darf
+		invitable: (await mayInvite(locals.user!, theme)) ? await invitablePeople(theme.id) : null
 	};
 };
 
 export const actions: Actions = {
+	invite: async ({ params, request, locals }) => {
+		const theme = await getTheme(Number(params.id), locals.user!);
+		if (!(await mayInvite(locals.user!, theme))) error(403);
+		const people = (await request.formData()).getAll('people').map(Number);
+		const invited = await addInvitations(theme.id, people, locals.user!.id);
+		if (!invited) return fail(400, { inviteError: 'Bitte mindestens eine Person ankreuzen.' });
+		pushInvitationsSoon(now());
+		return { invited };
+	},
 	startRound: async ({ params, request, locals }) => {
 		const theme = await getTheme(Number(params.id), locals.user!);
 		if (!canManageTheme(locals.user!, theme)) error(403);
