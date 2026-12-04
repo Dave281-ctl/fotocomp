@@ -1,0 +1,61 @@
+name: Branch-Regeln
+
+# Prüft bei jedem Pull Request, ob Branch-Name und Ziel zum Ablauf passen
+# (siehe CONTRIBUTING.md):
+#   feature/… fix/… docs/…  → develop
+#   release/vX.Y.Z          → develop   (Version erhöhen)
+#   develop, hotfix/…       → main
+#   main                    → develop   (Hotfix zurückholen)
+# Namen: Kleinbuchstaben, Ziffern und Bindestriche, z.B. feature/wochen-statistik
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  branch-regeln:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Name und Ziel prüfen
+        env:
+          VON: ${{ github.head_ref }}
+          NACH: ${{ github.base_ref }}
+        run: |
+          name='[a-z0-9]+(-[a-z0-9]+)*'
+          fehler() {
+            echo "::error title=Branch-Regeln::$1"
+            echo
+            echo "Ablauf und Namen: siehe CONTRIBUTING.md im Repository."
+            exit 1
+          }
+          echo "Pull Request: $VON → $NACH"
+
+          case "$NACH" in
+            develop)
+              [[ "$VON" == main ]] && exit 0
+              if [[ "$VON" =~ ^release/ ]]; then
+                [[ "$VON" =~ ^release/v[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
+                  fehler "Release-Branches heissen release/vX.Y.Z, z.B. release/v0.11.0 (dieser heisst «$VON»)."
+                echo "In Ordnung."
+                exit 0
+              fi
+              [[ "$VON" =~ ^(feature|fix|docs)/ ]] ||
+                fehler "Nach develop kommen nur Branches feature/…, fix/…, docs/… oder release/vX.Y.Z (dieser heisst «$VON»)."
+              ;;
+            main)
+              [[ "$VON" == develop ]] && exit 0
+              [[ "$VON" =~ ^hotfix/ ]] ||
+                fehler "Nach main kommen nur develop (für ein Release) oder hotfix/… – «$VON» bitte als Pull Request nach develop stellen."
+              ;;
+            *)
+              exit 0
+              ;;
+          esac
+
+          [[ "${VON#*/}" =~ ^${name}$ ]] ||
+            fehler "Branch-Name «$VON»: nach dem Schrägstrich nur Kleinbuchstaben, Ziffern und Bindestriche, z.B. feature/wochen-statistik. Umbenennen: git branch -m <neuer-name>, dann hochladen und einen neuen Pull Request erstellen."
+          echo "In Ordnung."
