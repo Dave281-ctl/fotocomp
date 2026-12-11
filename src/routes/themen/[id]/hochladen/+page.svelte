@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { CircleCheck } from '@lucide/svelte';
+	import { ChevronDown, CircleCheck } from '@lucide/svelte';
 	import SubHeader from '#lib/components/SubHeader.svelte';
 	import Uploader from '#lib/components/Uploader.svelte';
 	import { photoSrc, photoSrcset } from '#lib/media.ts';
@@ -19,6 +19,13 @@
 	let replacing = $state(false);
 	const phase = $derived(data.phase);
 	const pad = (h: number) => `${String(h).padStart(2, '0')}:00`;
+	/** Kurzfassung oben: bis wann hochgeladen werden kann. */
+	const deadline = $derived.by(() => {
+		if (phase.kind !== 'upload') return '';
+		const day =
+			data.theme.rhythm !== 'daily' ? formatDay(phase.day) : phase.early ? 'morgen' : 'heute';
+		return `Hochladen bis ${day}, ${formatTime(phase.endsAt)} Uhr`;
+	});
 </script>
 
 <svelte:head><title>Foto hochladen · {data.theme.title} · Fotocomp</title></svelte:head>
@@ -45,39 +52,48 @@
 			{/if}
 		</p>
 	{:else}
-		<!-- Was bis wann passiert -->
-		<ol class="timeline">
-			<li class="now">
-				<strong>
-					{#if data.theme.rhythm !== 'daily'}
-						Jetzt bis {formatDay(phase.day)},
-					{:else}
-						{phase.early ? 'Jetzt bis morgen' : 'Jetzt bis'}
-					{/if}
-					{formatTime(phase.endsAt)} Uhr
-				</strong>
+		<!-- Was bis wann passiert: kurz, Details zum Aufklappen -->
+		<details class="ablauf">
+			<summary>
 				<span>
-					Foto hochladen. Bis dahin kannst du es ersetzen oder löschen – die anderen sehen es noch
-					nicht.
+					<strong>{deadline}</strong>
+					<span class="muted">· bis dahin ersetzbar</span>
 				</span>
-			</li>
-			<li>
-				<strong>
-					{data.theme.rhythm === 'monthly'
-						? 'Danach drei Tage lang'
-						: `${pad(VOTING_START_HOUR)} – ${pad(DAY_START_HOUR)} Uhr`}
-				</strong>
-				<span>Alle bewerten die Fotos mit 1–5 Sternen, ohne Namen.</span>
-			</li>
-			<li>
-				<strong>
-					{data.theme.rhythm === 'monthly'
-						? `${formatDay(addDays(phase.day, revealDelay('monthly')))}, ${pad(DAY_START_HOUR)} Uhr`
-						: `${pad(DAY_START_HOUR)} Uhr`}
-				</strong>
-				<span>Resultat und Namen werden enthüllt.</span>
-			</li>
-		</ol>
+				<span class="more">Ablauf <ChevronDown size={16} /></span>
+			</summary>
+			<ol class="timeline">
+				<li class="now">
+					<strong>
+						{#if data.theme.rhythm !== 'daily'}
+							Jetzt bis {formatDay(phase.day)},
+						{:else}
+							{phase.early ? 'Jetzt bis morgen' : 'Jetzt bis'}
+						{/if}
+						{formatTime(phase.endsAt)} Uhr
+					</strong>
+					<span>
+						Foto hochladen. Bis dahin kannst du es ersetzen oder löschen – die anderen sehen es noch
+						nicht.
+					</span>
+				</li>
+				<li>
+					<strong>
+						{data.theme.rhythm === 'monthly'
+							? 'Danach drei Tage lang'
+							: `${pad(VOTING_START_HOUR)} – ${pad(DAY_START_HOUR)} Uhr`}
+					</strong>
+					<span>Alle bewerten die Fotos mit 1–5 Sternen, ohne Namen.</span>
+				</li>
+				<li>
+					<strong>
+						{data.theme.rhythm === 'monthly'
+							? `${formatDay(addDays(phase.day, revealDelay('monthly')))}, ${pad(DAY_START_HOUR)} Uhr`
+							: `${pad(DAY_START_HOUR)} Uhr`}
+					</strong>
+					<span>Resultat und Namen werden enthüllt.</span>
+				</li>
+			</ol>
+		</details>
 
 		{#if phase.early}
 			<p class="notice">
@@ -128,7 +144,43 @@
 </div>
 
 <style>
+	.ablauf {
+		margin-top: -12px;
+		font-size: 15px;
+	}
+
+	.ablauf summary {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		cursor: pointer;
+		list-style: none;
+	}
+
+	.ablauf summary::-webkit-details-marker {
+		display: none;
+	}
+
+	.more {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		flex-shrink: 0;
+		color: var(--muted);
+		font-size: 14px;
+	}
+
+	.more :global(svg) {
+		transition: transform 0.15s;
+	}
+
+	.ablauf[open] .more :global(svg) {
+		transform: rotate(180deg);
+	}
+
 	.timeline {
+		margin-top: 16px !important;
 		display: grid;
 		gap: 14px;
 		margin: 0;
