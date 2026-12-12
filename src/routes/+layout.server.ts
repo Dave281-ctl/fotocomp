@@ -8,6 +8,7 @@ import { openTaskCount } from '#lib/server/theme-status.ts';
 import { now } from '#lib/server/time.ts';
 import { vapidPublicKey } from '#lib/server/push.ts';
 import { REPO_URL } from '#lib/server/version.ts';
+import { releaseNews } from '#lib/neuigkeiten.ts';
 import type { LayoutServerLoad } from './$types';
 
 /** Seiten, die auch vor Abschluss der Einführung erreichbar sind. */
@@ -36,6 +37,9 @@ export const load: LayoutServerLoad = async ({ locals, url, depends, cookies }) 
 		openTasks: user ? await openTaskCount(user, now()) : 0,
 		// Fenster «Einladung» beim Öffnen (nicht während der Einführung)
 		invitations: user?.onboardedAt ? await pendingInvitations(user.id, now()) : [],
-		repoUrl: REPO_URL
+		repoUrl: REPO_URL,
+		// «Was ist neu» nach einem Release: einmal pro Person (nicht als Beispielperson)
+		releaseNews:
+			user?.onboardedAt && !user.isDemo ? releaseNews(config.version, user.seenRelease) : null
 	};
 };

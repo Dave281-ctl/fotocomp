@@ -29,7 +29,30 @@ env:
   VERSION: ${{ github.event.release.tag_name || inputs.version }}
 
 jobs:
+  # Stabile Versionen gehen an alle Freunde – sie müssen darum aus main stammen.
+  # Beta-Versionen dürfen aus jedem Branch kommen (zum Testen auf der Beta-Instanz).
+  pruefen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.VERSION }}
+          fetch-depth: 0
+
+      - name: Stabile Version nur aus main
+        run: |
+          if [[ "$VERSION" == *-* ]]; then
+            echo "Beta-Version $VERSION – aus jedem Branch erlaubt."
+          elif git merge-base --is-ancestor HEAD origin/main; then
+            echo "Stabile Version $VERSION liegt auf main."
+          else
+            echo "::error title=Release abgebrochen::Die stabile Version $VERSION zeigt auf einen Commit, der nicht auf main liegt. Zuerst develop per Pull Request nach main bringen, dann das Release aus main erstellen."
+            exit 1
+          fi
+
   build:
+    needs: pruefen
     strategy:
       matrix:
         include:
@@ -40,7 +63,10 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     steps:
+      # Genau den Stand der Version bauen (auch beim manuellen Neubau)
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.VERSION }}
 
       # Docker verlangt Kleinbuchstaben im Imagenamen
       - run: echo "IMAGE=ghcr.io/${OWNER,,}/fotocomp" >> "$GITHUB_ENV"

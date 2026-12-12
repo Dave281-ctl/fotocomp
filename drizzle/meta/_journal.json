@@ -85,6 +85,20 @@
       "when": 1796288883350,
       "tag": "0011_einladungen",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796410360742,
+      "tag": "0012_private_themen",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797043585307,
+      "tag": "0013_neuigkeiten_gesehen",
+      "breakpoints": true
     }
   ]
 }

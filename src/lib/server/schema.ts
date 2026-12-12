@@ -51,6 +51,8 @@ export const users = pgTable('users', {
 	chatNotify: jsonb('chat_notify').$type<Partial<ChatNotifyPrefs>>(),
 	/** Wann «Heute» zuletzt angesehen wurde – Neuigkeiten danach gelten als neu. */
 	newsSeenAt: timestamp('news_seen_at', { withTimezone: true }),
+	/** Zuletzt gesehene «Was ist neu»-Mitteilung, z.B. «0.11.0» (siehe neuigkeiten.ts). */
+	seenRelease: text('seen_release'),
 	/** Gesetzt, sobald die Einführung abgeschlossen ist. */
 	onboardedAt: timestamp('onboarded_at', { withTimezone: true }),
 	createdAt: createdAt()
@@ -108,6 +110,8 @@ export const themes = pgTable('themes', {
 	endDate: date('end_date'),
 	/** Nur für ausgewählte Personen (siehe theme_access), sonst für alle. */
 	restricted: boolean('restricted').notNull().default(false),
+	/** Nur bei `restricted`: Dürfen Mitmachende weitere Personen einladen? */
+	membersCanInvite: boolean('members_can_invite').notNull().default(false),
 	/** Wie oft eine Runde stattfindet (siehe schedule.ts). */
 	rhythm: text('rhythm').$type<Rhythm>().notNull().default('daily'),
 	/** Wochentag der Wochenbewertung, ISO: 1 = Montag … 7 = Sonntag. Leer = keine. */
@@ -135,7 +139,9 @@ export const themeAccess = pgTable(
 			.notNull()
 			.references(() => users.id, { onDelete: 'cascade' }),
 		/** Antwort auf die Einladung, leer = noch offen. */
-		answer: text('answer').$type<'accepted' | 'declined'>()
+		answer: text('answer').$type<'accepted' | 'declined'>(),
+		/** Wer eingeladen hat (für «X lädt dich ein»). Leer = wer das Thema erstellt hat. */
+		invitedBy: integer('invited_by').references(() => users.id, { onDelete: 'set null' })
 	},
 	(t) => [primaryKey({ columns: [t.themeId, t.userId] })]
 );

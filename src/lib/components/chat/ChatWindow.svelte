@@ -133,14 +133,20 @@
 		const onVisible = () => !document.hidden && markRead();
 		document.addEventListener('visibilitychange', onVisible);
 
-		// iPhone: Tastatur verkleinert den sichtbaren Bereich – Eingabe darüber halten
+		// iPhone: Die Tastatur legt sich über die Seite, und iOS schiebt dazu die ganze Seite
+		// nach oben. Der Chat folgt dem wirklich sichtbaren Bereich: oben der Titel (--vv-top),
+		// unten die Eingabe direkt über der Tastatur (--kb) – wie in einer echten App.
 		const vv = window.visualViewport;
 		const onResize = () => {
 			if (!vv) return;
-			const kb = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+			const top = Math.max(0, vv.offsetTop);
+			const kb = Math.max(0, window.innerHeight - vv.height - top);
 			document.documentElement.style.setProperty('--kb', `${kb}px`);
+			document.documentElement.style.setProperty('--vv-top', `${top}px`);
 		};
 		vv?.addEventListener('resize', onResize);
+		// Das Verschieben meldet iOS als «scroll», nicht als «resize»
+		vv?.addEventListener('scroll', onResize);
 
 		// Ändert der Verlauf seine Höhe (Tastatur auf/zu, Menü unten weg), bleibt der Abstand
 		// zum unteren Ende gleich – die unterste sichtbare Nachricht rutscht nicht weg.
@@ -169,8 +175,10 @@
 			setOpenChat(null);
 			document.removeEventListener('visibilitychange', onVisible);
 			vv?.removeEventListener('resize', onResize);
+			vv?.removeEventListener('scroll', onResize);
 			keepBottom.disconnect();
 			document.documentElement.style.removeProperty('--kb');
+			document.documentElement.style.removeProperty('--vv-top');
 			delete document.documentElement.dataset.typing;
 		};
 	});
@@ -600,8 +608,11 @@
 			bottom: max(var(--tabbar-space), var(--kb, 0px));
 		}
 
-		/* Beim Schreiben ist das Menü weg: das Fenster reicht bis an die Tastatur */
+		/* Beim Schreiben sind Menü und Logo-Zeile weg: das Fenster füllt den sichtbaren
+		   Bereich – Titel ganz oben, Eingabe direkt über der Tastatur */
 		:global(html[data-typing]) .chat {
+			z-index: 40;
+			top: calc(var(--vv-top, 0px) + var(--safe-top));
 			bottom: var(--kb, 0px);
 		}
 	}
@@ -806,7 +817,10 @@
 		color: var(--muted);
 	}
 
+	/* Wenige Nachrichten stehen unten beim Eingabefeld, wie bei WhatsApp */
 	.scroller {
+		display: flex;
+		flex-direction: column;
 		flex: 1;
 		overflow-y: auto;
 		overscroll-behavior: contain;
@@ -817,6 +831,8 @@
 	.inner {
 		display: flex;
 		flex-direction: column;
+		flex: none;
+		margin-top: auto;
 		gap: 6px;
 		padding-top: 10px;
 		padding-bottom: 10px;
