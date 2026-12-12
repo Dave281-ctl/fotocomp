@@ -16,7 +16,8 @@
 		chat: 'Chat',
 		einladung: 'Einladung',
 		test: 'Test',
-		sammlung: 'Sammlung'
+		sammlung: 'Sammlung',
+		geraet: 'Gerät'
 	};
 
 	type Entry = (typeof data.log)[number];
@@ -85,7 +86,8 @@
 	<p class="muted small">
 		«Angekommen» meldet das Gerät selbst, sobald die Mitteilung erscheint – nicht, ob sie gelesen
 		wurde. Geräte bestätigen erst, nachdem die App einmal mit der neuen Version geöffnet wurde.
-		Einträge bleiben 30 Tage.
+		Geräte ohne Bestätigung seit 30 Tagen werden automatisch entfernt; öffnet die Person die App,
+		meldet sich ein noch funktionierendes Gerät von selbst wieder an.
 	</p>
 </section>
 
@@ -95,7 +97,7 @@
 		<div class="scroll">
 			<table>
 				<thead>
-					<tr><th>Person</th><th>Gerät</th><th>Seit</th><th>Letzte Mitteilung</th></tr>
+					<tr><th>Person</th><th>Gerät</th><th>Seit</th><th>Letzte Mitteilung</th><th></th></tr>
 				</thead>
 				<tbody>
 					{#each data.devices as d (d.id)}
@@ -105,6 +107,18 @@
 							<td>{d.device ?? 'Gerät'}</td>
 							<td class="muted">{when(d.since)}</td>
 							<td class={h.tone}>{h.text}</td>
+							<td>
+								<form
+									method="POST"
+									action="?/remove"
+									use:enhance={({ cancel }) => {
+										if (!confirm(`${d.device ?? 'Gerät'} von ${d.name} entfernen?`)) cancel();
+									}}
+								>
+									<input type="hidden" name="id" value={d.id} />
+									<button class="btn small ghost">Entfernen</button>
+								</form>
+							</td>
 						</tr>
 					{/each}
 				</tbody>

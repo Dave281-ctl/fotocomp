@@ -304,7 +304,7 @@ export const pushSubscriptions = pgTable('push_subscriptions', {
 
 /**
  * Push-Protokoll für die Fehlersuche (Admin → Push): jeder Versuch pro Gerät, auch was
- * bewusst nicht verschickt wurde (mit Grund). Einträge verschwinden nach 30 Tagen.
+ * bewusst nicht verschickt wurde (mit Grund). Einträge verschwinden nach 35 Tagen.
  */
 export const pushLog = pgTable(
 	'push_log',
@@ -318,7 +318,10 @@ export const pushLog = pgTable(
 		}),
 		/** Gerätename zum Zeitpunkt des Versands (bleibt, auch wenn das Gerät entfernt wird) */
 		device: text('device'),
-		kind: text('kind', { enum: ['thema', 'chat', 'einladung', 'test', 'sammlung'] }).notNull(),
+		/** geraet = Gerät entfernt (kein Versand) */
+		kind: text('kind', {
+			enum: ['thema', 'chat', 'einladung', 'test', 'sammlung', 'geraet']
+		}).notNull(),
 		title: text('title').notNull(),
 		/** sent = übergeben, failed = abgelehnt, expired = Gerät ungültig (entfernt), skipped = bewusst nicht */
 		status: text('status', { enum: ['sent', 'failed', 'expired', 'skipped'] }).notNull(),
