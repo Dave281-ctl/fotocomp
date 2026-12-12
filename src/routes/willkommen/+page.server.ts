@@ -1,6 +1,8 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { desc, eq } from 'drizzle-orm';
+import { releaseKey } from '#lib/neuigkeiten.ts';
 import { themePhase } from '#lib/schedule.ts';
+import { config } from '#lib/server/config.ts';
 import { db } from '#lib/server/db.ts';
 import { themes, users } from '#lib/server/schema.ts';
 import { visibleThemes } from '#lib/server/theme-access.ts';
@@ -38,7 +40,11 @@ export const load: PageServerLoad = async ({ locals }) => {
 };
 
 async function finish(userId: number) {
-	await db.update(users).set({ onboardedAt: new Date() }).where(eq(users.id, userId));
+	await db
+		.update(users)
+		// Wer neu ist, braucht kein «Was ist neu» für die aktuelle Version
+		.set({ onboardedAt: new Date(), seenRelease: releaseKey(config.version) })
+		.where(eq(users.id, userId));
 }
 
 export const actions: Actions = {

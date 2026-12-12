@@ -168,7 +168,10 @@ und die **Beta-Instanz** (zum Testen, Image `:beta`, farbig hinterlegte Versions
     lässt es sich nicht vermeiden, die Beta-Datenbank aus der Sicherung zurückholen.
 - **Stabile Version** (nur Besitzer), wenn die Beta gut ist:
   1. Branch `release/v0.11.0` von `develop`, darin `npm version 0.11.0 --no-git-tag-version`,
-     Pull Request nach `develop`, zusammenführen (Squash).
+     Pull Request nach `develop`, zusammenführen (Squash). Bei neuen Funktionen im selben
+     Branch «Was ist neu» in `src/lib/neuigkeiten.ts` ergänzen: höchstens 3 kurze Punkte,
+     nur was alle kennen sollten, verständlich für die Freunde – **vorher dem Besitzer zur
+     Freigabe zeigen**. Bei reinen Fehlerbehebungen keinen Eintrag.
   2. Pull Request `develop` → `main`:
      ```bash
      gh pr create --base main --head develop --title "Version 0.11.0" --fill

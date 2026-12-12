@@ -7,6 +7,7 @@
 	import PortraitOnly from '#lib/components/PortraitOnly.svelte';
 	import PullToRefresh from '#lib/components/PullToRefresh.svelte';
 	import PushPrompt from '#lib/components/PushPrompt.svelte';
+	import ReleaseNews from '#lib/components/ReleaseNews.svelte';
 	import StatusBar from '#lib/components/StatusBar.svelte';
 	import { onMount } from 'svelte';
 	import { startLive } from '#lib/chat-live.svelte.ts';
@@ -34,6 +35,10 @@
 	<PullToRefresh />
 	<Invitations invitations={data.invitations} />
 	{#if data.pushKey}<PushPrompt pushKey={data.pushKey} />{/if}
+	<!-- «Was ist neu»: erst, wenn keine Einladung offen ist (die kommt als Fenster) -->
+	{#if data.releaseNews && !data.invitations.length}
+		<ReleaseNews news={data.releaseNews} />
+	{/if}
 {/if}
 
 <PortraitOnly />
