@@ -211,6 +211,9 @@ stabile Version.»_
 
 1. Claude erhöht die Version in einem kleinen Branch `release/v0.11.0`
    (`npm version 0.11.0 --no-git-tag-version`) und führt ihn per Pull Request in `develop`.
+   Bei neuen Funktionen schlägt Claude dazu für `src/lib/neuigkeiten.ts` **höchstens drei
+   kurze Punkte** vor («Was ist neu»). Jede Person sieht sie nach dem Update einmal als
+   Karte unten. Ohne Eintrag erscheint nichts, zum Beispiel bei reinen Fehlerbehebungen.
 2. Claude erstellt den Pull Request **`develop` → `main`** und führt ihn nach Rückfrage mit
    **«Create a merge commit»** zusammen – **nicht** mit Squash, sonst laufen `develop` und
    `main` auseinander.

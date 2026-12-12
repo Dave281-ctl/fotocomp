@@ -51,6 +51,8 @@ export const users = pgTable('users', {
 	chatNotify: jsonb('chat_notify').$type<Partial<ChatNotifyPrefs>>(),
 	/** Wann «Heute» zuletzt angesehen wurde – Neuigkeiten danach gelten als neu. */
 	newsSeenAt: timestamp('news_seen_at', { withTimezone: true }),
+	/** Zuletzt gesehene «Was ist neu»-Mitteilung, z.B. «0.11.0» (siehe neuigkeiten.ts). */
+	seenRelease: text('seen_release'),
 	/** Gesetzt, sobald die Einführung abgeschlossen ist. */
 	onboardedAt: timestamp('onboarded_at', { withTimezone: true }),
 	createdAt: createdAt()
