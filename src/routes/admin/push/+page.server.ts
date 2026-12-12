@@ -1,7 +1,7 @@
 import { fail } from '@sveltejs/kit';
 import { and, desc, eq, gt } from 'drizzle-orm';
 import { db } from '#lib/server/db.ts';
-import { sendPush } from '#lib/server/push.ts';
+import { removeDevice, sendPush } from '#lib/server/push.ts';
 import { pushLog, pushSubscriptions, users } from '#lib/server/schema.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -64,5 +64,12 @@ export const actions: Actions = {
 			kind: 'test'
 		});
 		return { tested: reached };
+	},
+	/** Gerät von Hand entfernen (z.B. alte Anmeldung nach Neuinstallation) */
+	remove: async ({ request, locals }) => {
+		const id = Number((await request.formData()).get('id'));
+		if (!id || !(await removeDevice(id, `von Hand entfernt (${locals.user!.name})`)))
+			return fail(404, { error: 'Dieses Gerät gibt es nicht mehr.' });
+		return { removed: true };
 	}
 };
