@@ -12,6 +12,9 @@ export const RELEASE_NEWS: Record<string, string[]> = {
 		'«Hochladen» bleibt am Handy unten immer sichtbar.',
 		'Thema verlassen oder Leute einladen: direkt oben auf der Themenseite.',
 		'Chat: Der Titel bleibt beim Tippen sichtbar.'
+	],
+	'0.12.0': [
+		'«Nicht stören» selbst wählen: Profil → Mitteilungen. Verpasstes kommt danach gesammelt.'
 	]
 };
 
