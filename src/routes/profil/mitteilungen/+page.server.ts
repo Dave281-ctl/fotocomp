@@ -8,7 +8,11 @@ import type { Actions, PageServerLoad } from './$types';
 export const load: PageServerLoad = async ({ locals }) => {
 	const u = locals.user!;
 	const devices = await db
-		.select({ endpoint: pushSubscriptions.endpoint, device: pushSubscriptions.device })
+		.select({
+			endpoint: pushSubscriptions.endpoint,
+			device: pushSubscriptions.device,
+			lastReceivedAt: pushSubscriptions.lastReceivedAt
+		})
 		.from(pushSubscriptions)
 		.where(eq(pushSubscriptions.userId, u.id));
 	return {

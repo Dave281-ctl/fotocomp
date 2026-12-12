@@ -6,6 +6,7 @@
 	import BackLink from '#lib/components/BackLink.svelte';
 	import InstallGuide from '#lib/components/InstallGuide.svelte';
 	import { NOTIFY_KINDS } from '#lib/notify.ts';
+	import { formatShortDay, formatTime, zurichParts } from '#lib/schedule.ts';
 	import {
 		currentSubscription,
 		disablePush,
@@ -124,10 +125,26 @@
 			</p>
 		{/if}
 		{#if note}<p class="muted small">{note}</p>{/if}
-		{#if others > 0 && status !== 'on'}
-			<p class="muted small">
-				Push ist aktiv auf: {data.devices.map((d) => d.device ?? 'Gerät').join(', ')}
-			</p>
+		{#if others > 0}
+			<div class="stack" style="--gap: 6px">
+				<p class="small"><strong>Deine Geräte mit Push</strong></p>
+				<ul class="devices small">
+					{#each data.devices as d (d.endpoint)}
+						<li>
+							{d.device ?? 'Gerät'}
+							<span class="muted">
+								· {d.lastReceivedAt
+									? `zuletzt angekommen ${formatShortDay(zurichParts(d.lastReceivedAt).date)}, ${formatTime(d.lastReceivedAt)} Uhr`
+									: 'noch keine Mitteilung bestätigt'}
+							</span>
+						</li>
+					{/each}
+				</ul>
+				<p class="muted small">
+					Dein Gerät meldet kurz, wenn eine Mitteilung angekommen ist – so fallen Probleme auf. Ob
+					du sie gelesen hast, sieht niemand.
+				</p>
+			</div>
 		{/if}
 	</section>
 
@@ -235,6 +252,13 @@
 </div>
 
 <style>
+	.devices {
+		display: grid;
+		gap: 2px;
+		margin: 0;
+		padding-left: 18px;
+	}
+
 	.ok {
 		color: var(--ok);
 	}

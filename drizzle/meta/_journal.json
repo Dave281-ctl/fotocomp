@@ -99,6 +99,13 @@
       "when": 1797043585307,
       "tag": "0013_neuigkeiten_gesehen",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797071509824,
+      "tag": "0014_push_protokoll",
+      "breakpoints": true
     }
   ]
 }

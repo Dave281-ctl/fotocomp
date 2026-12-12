@@ -81,7 +81,8 @@ export async function pushInvitations(t: Date) {
 			title: by ? `${by} lädt dich ein` : 'Du bist eingeladen',
 			body: `${theme.title} · ${rhythmLabel(theme.rhythm)}`,
 			url: '/',
-			tag: `einladung-${theme.id}`
+			tag: `einladung-${theme.id}`,
+			kind: 'einladung'
 		}).catch((e) => console.error('Push:', e));
 	}
 }
