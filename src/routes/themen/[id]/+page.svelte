@@ -322,7 +322,7 @@
 </BottomSheet>
 
 {#if data.invitable}
-	<BottomSheet open={sheet === 'invite'} onclose={close} title="Zu «{theme.title}» einladen">
+	<BottomSheet open={sheet === 'invite'} onclose={close} title="Zu «{theme.title}» einladen" fill>
 		{#if data.invitable.length}
 			<label class="search">
 				<Search size={18} />
@@ -778,6 +778,7 @@
 	.search {
 		display: flex;
 		flex-direction: row;
+		flex: none;
 		align-items: center;
 		gap: 8px;
 		height: 44px;
@@ -797,19 +798,30 @@
 		color: var(--text);
 	}
 
+	/* Suchfeld oben fest, nur die Namen scrollen, Knopf unten fest */
 	.invite {
-		display: grid;
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		min-height: 0;
 		gap: 12px;
 	}
 
 	.people {
 		display: grid;
+		align-content: start;
 		gap: 2px;
-		max-height: 40dvh;
+		flex: 1;
+		min-height: 0;
 		margin: 0;
 		padding: 0;
 		overflow-y: auto;
+		overscroll-behavior: contain;
 		list-style: none;
+	}
+
+	.invite > :not(.people) {
+		flex: none;
 	}
 
 	.people label {

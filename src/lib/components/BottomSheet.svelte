@@ -4,13 +4,22 @@
 	/**
 	 * Fenster, das am Handy von unten hochkommt (am Computer in der Mitte).
 	 * Schliesst mit Escape, einem Tipp daneben oder über `onclose`.
+	 * `fill`: feste Höhe, damit oben nichts verrutscht (z.B. beim Suchen);
+	 * der Inhalt mit `flex: 1` füllt den Rest und scrollt selbst.
 	 */
 	let {
 		open,
 		title,
+		fill = false,
 		onclose,
 		children
-	}: { open: boolean; title: string; onclose: () => void; children: Snippet } = $props();
+	}: {
+		open: boolean;
+		title: string;
+		fill?: boolean;
+		onclose: () => void;
+		children: Snippet;
+	} = $props();
 
 	const id = $props.id();
 	let dialog = $state<HTMLDialogElement>();
@@ -23,8 +32,12 @@
 </script>
 
 <!-- Tipp auf den abgedunkelten Rand schliesst; Escape erledigt der Browser -->
+<!-- Fokus aufs Fenster, nicht aufs erste Feld: sonst springt am Handy die Tastatur auf -->
 <dialog
+	tabindex="-1"
+	autofocus
 	bind:this={dialog}
+	class:fill
 	aria-labelledby="{id}-title"
 	{onclose}
 	onclick={(e) => {
@@ -53,8 +66,22 @@
 		overflow-y: auto;
 	}
 
+	dialog.fill {
+		height: min(85dvh, 640px);
+		overflow: hidden;
+	}
+
+	.fill .sheet {
+		height: 100%;
+		min-height: 0;
+	}
+
 	dialog[open] {
 		animation: up 0.2s ease-out;
+	}
+
+	dialog:focus {
+		outline: none;
 	}
 
 	dialog::backdrop {
