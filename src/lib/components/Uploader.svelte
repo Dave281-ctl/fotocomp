@@ -135,7 +135,9 @@
 			<ImagePlus size={36} strokeWidth={1.2} />
 			<span class="title">{replacing ? 'Anderes Foto wählen' : 'Foto wählen'}</span>
 			<span class="muted small">
-				Antippen oder hierher ziehen · JPEG, HEIC, PNG, WebP oder RAW (z.B. DNG) bis {maxMb} MB
+				<span class="pointer-only">Antippen oder hierher ziehen</span>
+				<span class="touch-only">Antippen, um ein Foto zu wählen</span>
+				· JPEG, HEIC, PNG, WebP oder RAW (z.B. DNG) bis {maxMb} MB
 			</span>
 		{/if}
 		<input
@@ -149,33 +151,37 @@
 		/>
 	</label>
 
-	{#if busy}
-		<div class="progress" role="progressbar" aria-valuenow={Math.round(progress * 100)}>
-			<span style="width: {progress * 100}%"></span>
-		</div>
+	{#if tooBig}
+		<p class="error">Das Foto ist grösser als {maxMb} MB.</p>
 	{/if}
+	{#if localError || error}<p class="error">{localError || error}</p>{/if}
 
+	<!-- Handy: klebt über dem Menü unten, damit der Knopf immer sichtbar ist -->
 	{#if file}
-		<div class="row" style="justify-content: space-between">
+		<div class="bar">
+			{#if busy}
+				<div class="progress" role="progressbar" aria-valuenow={Math.round(progress * 100)}>
+					<span style="width: {progress * 100}%"></span>
+				</div>
+			{/if}
 			<label class="check">
 				<input type="checkbox" name="feedback" checked={feedbackDefault} />
 				Feedback willkommen
 			</label>
-			<button class="btn accent" disabled={busy || tooBig}>
+			<button type="button" class="btn ghost small" disabled={busy} onclick={() => input.click()}>
+				Anderes Foto
+			</button>
+			<button class="btn accent upload" disabled={busy || tooBig}>
 				{#if busy}
 					{progress < 1
 						? `Wird hochgeladen … ${Math.round(progress * 100)} %`
 						: 'Wird verarbeitet …'}
 				{:else}
-					{replacing ? 'Foto ersetzen' : 'Hochladen'}
+					{replacing ? 'Foto ersetzen' : 'Foto hochladen'}
 				{/if}
 			</button>
 		</div>
 	{/if}
-	{#if tooBig}
-		<p class="error">Das Foto ist grösser als {maxMb} MB.</p>
-	{/if}
-	{#if localError || error}<p class="error">{localError || error}</p>{/if}
 </form>
 
 <style>
@@ -222,7 +228,34 @@
 		overflow-wrap: anywhere;
 	}
 
+	/* Handy: Ziehen geht nicht, darum nur «Antippen» */
+	.touch-only {
+		display: none;
+	}
+
+	@media (hover: none) and (pointer: coarse) {
+		.touch-only {
+			display: inline;
+		}
+
+		.pointer-only {
+			display: none;
+		}
+	}
+
+	.bar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px 12px;
+	}
+
+	.upload {
+		margin-left: auto;
+	}
+
 	.progress {
+		flex-basis: 100%;
 		height: 4px;
 		border-radius: 999px;
 		background: var(--surface-2);
@@ -234,5 +267,36 @@
 		height: 100%;
 		background: var(--accent);
 		transition: width 0.2s;
+	}
+
+	@media (max-width: 720px) {
+		.drop {
+			min-height: 220px;
+		}
+
+		/* Vorschau kleiner, damit Foto und Knopf zusammen Platz haben */
+		.drop img {
+			max-height: 45vh;
+		}
+
+		.bar {
+			position: sticky;
+			z-index: 20;
+			bottom: var(--tabbar-space);
+			padding: 12px;
+			border-radius: var(--radius);
+			border: 1px solid var(--tabbar-edge);
+			background: var(--tabbar-bg);
+			backdrop-filter: blur(20px);
+			-webkit-backdrop-filter: blur(20px);
+			box-shadow: var(--tabbar-shadow);
+		}
+
+		.upload {
+			width: 100%;
+			margin-left: 0;
+			padding-block: 13px;
+			font-size: 16px;
+		}
 	}
 </style>
