@@ -15,7 +15,8 @@
 		thema: 'Thema',
 		chat: 'Chat',
 		einladung: 'Einladung',
-		test: 'Test'
+		test: 'Test',
+		sammlung: 'Sammlung'
 	};
 
 	type Entry = (typeof data.log)[number];

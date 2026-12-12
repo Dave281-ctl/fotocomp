@@ -11,7 +11,7 @@ import { db } from './db.ts';
 import { pushLog, pushSubscriptions, settings } from './schema.ts';
 
 /** Art der Mitteilung fürs Protokoll */
-export type PushKind = 'thema' | 'chat' | 'einladung' | 'test';
+export type PushKind = 'thema' | 'chat' | 'einladung' | 'test' | 'sammlung';
 
 /** So lange bleiben Einträge im Push-Protokoll */
 const LOG_DAYS = 30;
@@ -159,7 +159,7 @@ export async function sendPush(userId: number, message: PushMessage) {
 	return reached;
 }
 
-/** Bewusst nicht verschickt (z.B. Nachtruhe, Chat stumm): nur fürs Protokoll. */
+/** Bewusst nicht verschickt (z.B. «Nicht stören», Chat stumm): nur fürs Protokoll. */
 export async function logSkipped(userId: number, kind: PushKind, title: string, reason: string) {
 	await db
 		.insert(pushLog)

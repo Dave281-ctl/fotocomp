@@ -24,11 +24,12 @@ import {
 	urgentReason,
 	type ChatKind
 } from '../chat-rules.ts';
-import { isQuietHour } from '../notify.ts';
-import { isThemeOpen, zurichParts } from '../schedule.ts';
+import { quietLabel, resolveQuiet } from '../notify.ts';
+import { isThemeOpen } from '../schedule.ts';
 import type { ChatMessage, ChatSummary } from '../types.ts';
 import { isViewing, publish } from './chat-live.ts';
 import { db } from './db.ts';
+import { holdChat, quietNow } from './held.ts';
 import { logSkipped, sendPush, usersWithPush } from './push.ts';
 import {
 	chatMembers,
@@ -137,7 +138,13 @@ export async function requireChat(id: number, user: User) {
 
 /** Wer gehört dazu? (für @-Erwähnungen und Benachrichtigungen) */
 export async function chatPeople(chat: Chat) {
-	const cols = { id: users.id, name: users.name, role: users.role, chatNotify: users.chatNotify };
+	const cols = {
+		id: users.id,
+		name: users.name,
+		role: users.role,
+		chatNotify: users.chatNotify,
+		quiet: users.quiet
+	};
 	if (chat.kind === 'help') {
 		return db.select(cols).from(users).where(eq(users.disabled, false)).orderBy(users.name);
 	}
@@ -267,7 +274,7 @@ export async function listChats(user: User): Promise<ChatSummary[]> {
 }
 
 /** Ungelesene Nachrichten anderer pro Chat, dazu ob man darin erwähnt wurde. */
-async function unreadCounts(user: User, chatIds: number[]) {
+export async function unreadCounts(user: User, chatIds: number[]) {
 	if (chatIds.length === 0) return new Map<number, { count: number; mentioned: boolean }>();
 	const rows = await db
 		.select({
@@ -520,7 +527,7 @@ async function notify(
 				.from(messages)
 				.where(eq(messages.id, replyToId))
 		: [];
-	const quiet = isQuietHour(zurichParts(new Date()).hour);
+	const t = new Date();
 	const header = await chatHeader(chat, author);
 	const title = chat.kind === 'direct' ? author.name : header.title;
 	// Nur Personen mit Push: die anderen bekommen ohnehin nichts (sonst nur Rauschen im Protokoll)
@@ -545,8 +552,11 @@ async function notify(
 			await skip(p.id, muted ? 'Chat stummgeschaltet' : 'in den Einstellungen aus');
 			continue;
 		}
-		if (quiet && !urgentReason(reason)) {
-			await skip(p.id, 'Nachtruhe (22–7 Uhr)');
+		// «Nicht stören»: Chat vormerken, kommt danach gesammelt (Dringendes je nach Einstellung)
+		const quiet = resolveQuiet(p.quiet);
+		if (quietNow(quiet, t) && !(quiet.urgent && urgentReason(reason))) {
+			await holdChat(p.id, chat.id);
+			await skip(p.id, `Nicht stören (${quietLabel(quiet)}), kommt danach`);
 			continue;
 		}
 

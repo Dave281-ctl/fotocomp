@@ -169,6 +169,18 @@ export function pushText(events: MailEvent[]) {
 	return { title: mailSubject(events), body: events.map(pushLine).join('\n') };
 }
 
+/**
+ * Sammel-Mitteilung am Ende von «Nicht stören»: die Ereignisse wie sonst, dazu eine
+ * Zeile für ungelesene Chatnachrichten. Nichts mehr offen → null.
+ */
+export function heldPushText(events: MailEvent[], chatMessages: number) {
+	const chat =
+		chatMessages > 0 ? `${chatMessages} neue Chatnachricht${chatMessages === 1 ? '' : 'en'}` : null;
+	if (events.length === 0) return chat ? { title: 'Während «Nicht stören»', body: chat } : null;
+	const { title, body } = pushText(events);
+	return { title, body: chat ? `${body}\n${chat}` : body };
+}
+
 // --------------------------------------------------------------- Highlight
 
 export interface HighlightData {

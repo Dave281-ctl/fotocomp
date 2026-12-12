@@ -14,6 +14,7 @@ import { and, count, desc, eq, gt, gte, inArray, isNull, like, ne } from 'drizzl
 import {
 	eventSection,
 	excerpt,
+	heldPushText,
 	mailSubject,
 	notifyKind,
 	pickHighlight,
@@ -35,11 +36,10 @@ import {
 	isWeeklyVoteDay,
 	lastRevealedDay,
 	revealDelay,
-	themePhase,
-	zurichParts
+	themePhase
 } from '../schedule.ts';
-import { isQuietHour, resolvePrefs, type NotifyPrefs } from '../notify.ts';
-import { purgeExpired } from './chat.ts';
+import { quietLabel, resolvePrefs, resolveQuiet, type NotifyPrefs } from '../notify.ts';
+import { purgeExpired, unreadCounts } from './chat.ts';
 import { purgeNewsViews } from './news-views.ts';
 import { config } from './config.ts';
 import { db } from './db.ts';
@@ -47,17 +47,20 @@ import { getParticipation } from './feedback.ts';
 import { getWinners } from './gallery.ts';
 import { pushInvitations } from './invitations.ts';
 import { sendMail } from './mail.ts';
+import { holdEvent, quietNow } from './held.ts';
 import { findPhoto } from './photos.ts';
 import { logSkipped, purgePushLog, sendPush, usersWithPush } from './push.ts';
 import {
 	feedback,
 	feedbackRounds,
+	heldNotifications,
 	notificationsSent,
 	photos,
 	themeMembers,
 	themes,
 	users,
-	votes
+	votes,
+	type User
 } from './schema.ts';
 import { getMemberships, getPhase } from './themes.ts';
 import { now } from './time.ts';
@@ -65,7 +68,7 @@ import { now } from './time.ts';
 const INTERVAL = 5 * 60 * 1000;
 /** Ereignisse, die länger zurückliegen (z.B. nach Ausfall), werden nicht mehr gemeldet. */
 const MAX_DELAY = 2 * 60 * 60 * 1000;
-/** Push darf etwas später kommen, damit das Resultat von 05:00 nach der Nachtruhe noch ankommt. */
+/** Push darf etwas später kommen als Mail (z.B. nach einem Neustart). «Nicht stören»: siehe held.ts. */
 const MAX_DELAY_PUSH = 3 * 60 * 60 * 1000;
 /** Mindestabstand zwischen zwei Erinnerungsmails an dieselbe Person. */
 const MIN_GAP = 30 * 60 * 1000;
@@ -79,6 +82,7 @@ export function startJobs() {
 	if (timer) return;
 	const run = async () => {
 		await runNotifications(now()).catch((e) => console.error('Benachrichtigungen:', e));
+		await sendHeld(now()).catch((e) => console.error('Nicht stören:', e));
 		await pushInvitations(now()).catch((e) => console.error('Einladungen:', e));
 	};
 	timer = setInterval(run, INTERVAL);
@@ -298,7 +302,8 @@ const personColumns = {
 	email: users.email,
 	name: users.name,
 	notify: users.notify,
-	emailNotifications: users.emailNotifications
+	emailNotifications: users.emailNotifications,
+	quiet: users.quiet
 };
 
 async function recipients(themeIds: number[]) {
@@ -428,6 +433,7 @@ interface Person {
 	email: string;
 	name: string;
 	prefs: NotifyPrefs;
+	quiet: (typeof users.$inferSelect)['quiet'];
 	items: ThemeEvent[];
 }
 
@@ -443,7 +449,7 @@ const personal = (events: ThemeEvent[], userId: number): Item[] =>
 		path: e.path
 	}));
 
-const isMorning = (items: ThemeEvent[]) =>
+const isMorning = (items: { event: MailEvent }[]) =>
 	items.some((e) => ['result', 'weekly', 'weeklyResult'].includes(e.event.kind));
 
 export async function runNotifications(t: Date) {
@@ -457,6 +463,7 @@ export async function runNotifications(t: Date) {
 			email: r.email,
 			name: r.name,
 			prefs: resolvePrefs(r.notify, r.emailNotifications),
+			quiet: r.quiet,
 			items: []
 		};
 		person.items.push(e);
@@ -476,29 +483,43 @@ export async function runNotifications(t: Date) {
 	}
 
 	const withPush = await usersWithPush([...people.keys()]);
-	const quiet = isQuietHour(zurichParts(t).hour);
 	let winners: Winners | undefined;
 
 	for (const [userId, person] of people) {
 		const wants = (e: ThemeEvent, channel: 'mail' | 'push') =>
 			person.prefs[notifyKind(e.event)][channel];
 
-		// ---- Protokoll: was bewusst nicht per Push kommt (pro Ereignis einmal)
+		// ---- Protokoll: in den Einstellungen ausgeschaltet (pro Ereignis einmal)
 		if (withPush.has(userId)) {
 			for (const e of person.items) {
-				const why = !wants(e, 'push')
-					? { key: 'pushoff', text: 'in den Einstellungen aus' }
-					: quiet
-						? { key: 'pushquiet', text: 'Nachtruhe (22–7 Uhr)' }
-						: null;
-				if (!why || !(await claim(`${why.key}:${e.key}:${userId}`, t))) continue;
+				if (wants(e, 'push') || !(await claim(`pushoff:${e.key}:${userId}`, t))) continue;
 				const { title } = pushText(personal([e], userId).map((i) => i.event));
-				await logSkipped(userId, 'thema', title, why.text);
+				await logSkipped(userId, 'thema', title, 'in den Einstellungen aus');
 			}
 		}
 
-		// ---- Push: sofort (ausser nachts), eine Mitteilung pro Durchlauf
-		if (withPush.has(userId) && !quiet) {
+		// ---- «Nicht stören»: zurückhalten, kommt am Ende gesammelt (sendHeld)
+		if (quietNow(person.quiet, t)) {
+			const label = quietLabel(resolveQuiet(person.quiet));
+			if (withPush.has(userId)) {
+				for (const e of person.items.filter((e) => wants(e, 'push'))) {
+					if (!(await claim(`push:${e.key}:${userId}`, t))) continue;
+					const [item] = personal([e], userId);
+					await holdEvent(userId, 'push', item);
+					const { title } = pushText([item.event]);
+					await logSkipped(userId, 'thema', title, `Nicht stören (${label}), kommt danach`);
+				}
+			}
+			for (const e of person.items.filter((e) => wants(e, 'mail') && age(e.at, t) < MAX_DELAY)) {
+				if (!(await claim(`${e.key}:${userId}`, t))) continue;
+				if (e.feedbackId) await claim(`hl:feedback:${e.feedbackId}`, t);
+				await holdEvent(userId, 'mail', personal([e], userId)[0]);
+			}
+			continue;
+		}
+
+		// ---- Push: sofort, eine Mitteilung pro Durchlauf
+		if (withPush.has(userId)) {
 			const fresh: ThemeEvent[] = [];
 			for (const e of person.items.filter((e) => wants(e, 'push'))) {
 				if (await claim(`push:${e.key}:${userId}`, t)) fresh.push(e);
@@ -530,32 +551,104 @@ export async function runNotifications(t: Date) {
 		// Was als neues Feedback gemeldet wird, nicht nochmals als Highlight
 		for (const e of fresh) if (e.feedbackId) await claim(`hl:feedback:${e.feedbackId}`, t);
 
-		const kinds = new Set(fresh.map((e) => e.event.kind));
-		const morning = isMorning(fresh);
-		const slot = kinds.has('voting') ? 'evening' : morning ? 'morning' : 'other';
-
-		const items = personal(fresh, userId);
-		if (morning && person.prefs.upload.mail) items.push(...(await uploadEvent(userId, t)));
-
 		winners ??= await getWinners(t);
-		const { data, claims } = await highlightData(userId, t, winners);
-		const highlight = pickHighlight(data, slot, gameDay(t));
-		const used = claims[highlight.kind as keyof typeof claims];
-		if (used) await claim(used, t);
+		await sendEventMail(userId, person, personal(fresh, userId), t, winners);
+	}
+}
 
-		await sendMail(person.email, {
-			subject: mailSubject(items.map((i) => i.event)),
-			paragraphs: [`Hallo ${person.name}`],
-			highlight: {
-				text: highlight.text,
-				link: highlight.link && {
-					label: highlight.link.label,
-					url: `${config.origin}${highlight.link.path}`
-				}
-			},
-			sections: items.map((i) => eventSection(i.event, `${config.origin}${i.path}`)),
-			footer:
-				'Welche Mitteilungen du per Mail oder Push bekommst, stellst du im Profil unter «Mitteilungen» ein.'
-		}).catch(() => {}); // Fehler wird in sendMail protokolliert
+/** Sammelmail mit persönlicher Zeile (Feedback, Erfolg, Serie) verschicken. */
+async function sendEventMail(
+	userId: number,
+	person: { email: string; name: string; prefs: NotifyPrefs },
+	items: Item[],
+	t: Date,
+	winners: Winners
+) {
+	const kinds = new Set(items.map((i) => i.event.kind));
+	const morning = isMorning(items);
+	const slot = kinds.has('voting') ? 'evening' : morning ? 'morning' : 'other';
+	if (morning && person.prefs.upload.mail && !kinds.has('upload')) {
+		items = [...items, ...(await uploadEvent(userId, t))];
+	}
+
+	const { data, claims } = await highlightData(userId, t, winners);
+	const highlight = pickHighlight(data, slot, gameDay(t));
+	const used = claims[highlight.kind as keyof typeof claims];
+	if (used) await claim(used, t);
+
+	await sendMail(person.email, {
+		subject: mailSubject(items.map((i) => i.event)),
+		paragraphs: [`Hallo ${person.name}`],
+		highlight: {
+			text: highlight.text,
+			link: highlight.link && {
+				label: highlight.link.label,
+				url: `${config.origin}${highlight.link.path}`
+			}
+		},
+		sections: items.map((i) => eventSection(i.event, `${config.origin}${i.path}`)),
+		footer:
+			'Welche Mitteilungen du per Mail oder Push bekommst, stellst du im Profil unter «Mitteilungen» ein.'
+	}).catch(() => {}); // Fehler wird in sendMail protokolliert
+}
+
+/**
+ * Ende von «Nicht stören»: Zurückgehaltenes pro Person gesammelt verschicken –
+ * eine Push-Mitteilung (mit ungelesenen Chatnachrichten) und eine Mail.
+ */
+export async function sendHeld(t: Date) {
+	const rows = await db.select().from(heldNotifications);
+	if (rows.length === 0) return;
+	const people = await db
+		.select({ ...personColumns, disabled: users.disabled })
+		.from(users)
+		.where(inArray(users.id, [...new Set(rows.map((r) => r.userId))]));
+	let winners: Winners | undefined;
+
+	for (const p of people) {
+		if (quietNow(p.quiet, t)) continue;
+		const mine = rows.filter((r) => r.userId === p.id);
+		// Zuerst entfernen: Bei einem Fehler lieber einmal nichts als immer wieder dasselbe
+		await db.delete(heldNotifications).where(
+			inArray(
+				heldNotifications.id,
+				mine.map((r) => r.id)
+			)
+		);
+		if (p.disabled) continue;
+		const prefs = resolvePrefs(p.notify, p.emailNotifications);
+		const items = (channel: 'push' | 'mail'): Item[] =>
+			mine
+				.filter((r) => r.channel === channel && r.event)
+				.map((r) => ({ event: r.event!, path: r.path ?? '/' }));
+
+		// Push: Ereignisse und was im Chat noch ungelesen ist
+		const push = items('push');
+		const chatIds = mine.filter((r) => r.chatId).map((r) => r.chatId!);
+		const unread = [...(await unreadCounts({ id: p.id } as User, chatIds)).values()].reduce(
+			(n, c) => n + c.count,
+			0
+		);
+		if (isMorning(push) && prefs.upload.push && !push.some((i) => i.event.kind === 'upload')) {
+			push.push(...(await uploadEvent(p.id, t)));
+		}
+		const text = heldPushText(
+			push.map((i) => i.event),
+			unread
+		);
+		if (text) {
+			const url = push[0]?.path ?? (chatIds.length === 1 ? `/chat/${chatIds[0]}` : '/chat');
+			await sendPush(p.id, { ...text, url, tag: 'sammlung', kind: 'sammlung' }).catch((e) =>
+				console.error('Push:', e)
+			);
+		}
+
+		// Mail: eine Sammelmail
+		const mail = items('mail');
+		if (mail.length > 0) {
+			await claim(`mail:${p.id}:${t.toISOString()}`, t);
+			winners ??= await getWinners(t);
+			await sendEventMail(p.id, { email: p.email, name: p.name, prefs }, mail, t, winners);
+		}
 	}
 }
