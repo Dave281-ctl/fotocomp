@@ -227,8 +227,9 @@
 				</p>
 			{/if}
 
-			<!-- Was früher auf der Details-Seite stand: zum Aufklappen -->
-			<details class="tile about">
+			<!-- Was früher auf der Details-Seite stand: zum Aufklappen.
+			     Wer noch nicht mitmacht, sieht es gleich offen. -->
+			<details class="tile about" open={!data.isMine}>
 				<summary>Über dieses Thema <ChevronDown size={18} /></summary>
 				<div class="about-body">
 					<section>
