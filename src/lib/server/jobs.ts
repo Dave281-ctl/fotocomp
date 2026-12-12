@@ -49,7 +49,7 @@ import { pushInvitations } from './invitations.ts';
 import { sendMail } from './mail.ts';
 import { holdEvent, quietNow } from './held.ts';
 import { findPhoto } from './photos.ts';
-import { logSkipped, purgePushLog, sendPush, usersWithPush } from './push.ts';
+import { logSkipped, purgePushLog, purgeStaleDevices, sendPush, usersWithPush } from './push.ts';
 import {
 	feedback,
 	feedbackRounds,
@@ -87,11 +87,13 @@ export function startJobs() {
 	};
 	timer = setInterval(run, INTERVAL);
 	setTimeout(run, 10_000).unref();
-	// Abgelaufene Chatnachrichten endgültig löschen
+	// Abgelaufene Chatnachrichten, altes Push-Protokoll und tote Geräte löschen
 	const purge = () =>
-		Promise.all([purgeExpired(), purgeNewsViews(), purgePushLog()]).catch((e) =>
-			console.error('Aufräumen:', e)
-		);
+		Promise.all([
+			purgeExpired(),
+			purgeNewsViews(),
+			purgeStaleDevices().then(() => purgePushLog())
+		]).catch((e) => console.error('Aufräumen:', e));
 	purgeTimer = setInterval(purge, 10 * 60 * 1000);
 	setTimeout(purge, 20_000).unref();
 }

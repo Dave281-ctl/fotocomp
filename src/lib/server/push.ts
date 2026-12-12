@@ -4,7 +4,7 @@
  * Der Inhalt ist verschlüsselt; Apple, Google & Co. leiten ihn nur weiter.
  */
 import { randomUUID } from 'node:crypto';
-import { and, eq, inArray, isNull, lt } from 'drizzle-orm';
+import { and, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import webpush from 'web-push';
 import { config } from './config.ts';
 import { db } from './db.ts';
@@ -13,8 +13,14 @@ import { pushLog, pushSubscriptions, settings } from './schema.ts';
 /** Art der Mitteilung fürs Protokoll */
 export type PushKind = 'thema' | 'chat' | 'einladung' | 'test' | 'sammlung';
 
-/** So lange bleiben Einträge im Push-Protokoll */
-const LOG_DAYS = 30;
+/** So lange bleiben Einträge im Push-Protokoll (etwas länger als STALE_DAYS, damit messbar) */
+const LOG_DAYS = 35;
+
+/** Gerät ohne jede Empfangsbestätigung so lange → gilt als tot und wird entfernt */
+const STALE_DAYS = 30;
+/** … aber nur, wenn ihm in dieser Zeit mindestens so viele Mitteilungen geschickt wurden */
+const STALE_MIN_SENT = 3;
+const DAY = 24 * 60 * 60 * 1000;
 
 export interface PushMessage {
 	title: string;
@@ -184,9 +190,59 @@ export async function markReceived(receipt: string, at = new Date()) {
 	return true;
 }
 
-/** Protokolleinträge älter als 30 Tage löschen. */
+/** Protokolleinträge älter als 35 Tage löschen. */
 export async function purgePushLog(t = new Date()) {
+	await db.delete(pushLog).where(lt(pushLog.createdAt, new Date(t.getTime() - LOG_DAYS * DAY)));
+}
+
+/** Gerät entfernen und im Protokoll festhalten, warum. Liefert false, wenn es das Gerät nicht gibt. */
+export async function removeDevice(id: number, reason: string) {
+	const [sub] = await db.delete(pushSubscriptions).where(eq(pushSubscriptions.id, id)).returning();
+	if (!sub) return false;
 	await db
-		.delete(pushLog)
-		.where(lt(pushLog.createdAt, new Date(t.getTime() - LOG_DAYS * 24 * 60 * 60 * 1000)));
+		.insert(pushLog)
+		.values({
+			userId: sub.userId,
+			device: sub.device,
+			kind: 'geraet',
+			title: 'Gerät entfernt',
+			status: 'expired',
+			detail: reason
+		})
+		.catch((e) => console.error('Push-Protokoll:', e));
+	return true;
+}
+
+/**
+ * Tote Geräte aufräumen: Nach einer Neuinstallation meldet sich ein iPhone mit neuer
+ * Adresse an; die alte bleibt bei uns, und Apple nimmt Mitteilungen dorthin oft
+ * kommentarlos an. Entfernt wird ein Gerät, dem seit mindestens 30 Tagen Mitteilungen
+ * geschickt werden (mindestens 3) und das keine davon bestätigt hat. Irrt sich das,
+ * meldet sich das Gerät beim nächsten Öffnen der App von selbst wieder an.
+ */
+export async function purgeStaleDevices(t = new Date()) {
+	const cutoff = new Date(t.getTime() - STALE_DAYS * DAY);
+	const stale = await db
+		.select({ id: pushSubscriptions.id })
+		.from(pushSubscriptions)
+		.innerJoin(pushLog, eq(pushLog.subscriptionId, pushSubscriptions.id))
+		.where(
+			and(
+				eq(pushLog.status, 'sent'),
+				or(isNull(pushSubscriptions.lastReceivedAt), lt(pushSubscriptions.lastReceivedAt, cutoff)),
+				// nur Versand nach der letzten Bestätigung zählt
+				sql`${pushLog.createdAt} > coalesce(${pushSubscriptions.lastReceivedAt}, 'epoch'::timestamptz)`
+			)
+		)
+		.groupBy(pushSubscriptions.id)
+		.having(
+			and(
+				sql`count(*) >= ${STALE_MIN_SENT}`,
+				sql`min(${pushLog.createdAt}) <= ${cutoff.toISOString()}::timestamptz`
+			)
+		);
+	for (const { id } of stale) {
+		await removeDevice(id, `keine Bestätigung seit ${STALE_DAYS} Tagen`);
+	}
+	return stale.length;
 }
