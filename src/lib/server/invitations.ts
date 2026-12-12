@@ -1,10 +1,10 @@
 /** Einladungen zu Themen «nur für Einzelne»: annehmen oder ablehnen. */
 import { and, eq, isNotNull, isNull, sql, type AnyColumn } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import { isQuietHour } from '../notify.ts';
-import { isThemeOpen, rhythmLabel, zurichParts } from '../schedule.ts';
+import { isThemeOpen, rhythmLabel } from '../schedule.ts';
 import type { ThemeInvitation } from '../types.ts';
 import { db } from './db.ts';
+import { quietNow } from './held.ts';
 import { sendPush, usersWithPush } from './push.ts';
 import { notificationsSent, themeAccess, themeMembers, themes, users } from './schema.ts';
 import { joinTheme } from './themes.ts';
@@ -54,13 +54,12 @@ export async function answerInvitation(themeId: number, userId: number, accept: 
 
 /**
  * Push an neu Eingeladene, einmal pro Person und Thema. Läuft gleich nach dem
- * Speichern und regelmässig in jobs.ts: So kommt während der Nachtruhe Verpasstes am Morgen.
+ * Speichern und regelmässig in jobs.ts: Wer «Nicht stören» hat, bekommt sie danach.
  */
 export async function pushInvitations(t: Date) {
-	if (isQuietHour(zurichParts(t).hour)) return;
 	const inviter = alias(users, 'inviter');
 	const rows = await db
-		.select({ userId: themeAccess.userId, theme: themes, by: inviter.name })
+		.select({ userId: themeAccess.userId, theme: themes, by: inviter.name, quiet: users.quiet })
 		.from(themeAccess)
 		.innerJoin(themes, eq(themeAccess.themeId, themes.id))
 		.innerJoin(users, eq(themeAccess.userId, users.id))
@@ -68,8 +67,8 @@ export async function pushInvitations(t: Date) {
 		.where(and(open(), eq(users.disabled, false), isNotNull(users.onboardedAt)));
 	const invited = rows.filter(({ theme }) => isThemeOpen(theme, t));
 	const withPush = await usersWithPush([...new Set(invited.map((r) => r.userId))]);
-	for (const { userId, theme, by } of invited) {
-		if (!withPush.has(userId)) continue;
+	for (const { userId, theme, by, quiet } of invited) {
+		if (!withPush.has(userId) || quietNow(quiet, t)) continue;
 		const key = `push:invite:${theme.id}:${userId}`;
 		const claimed = await db
 			.insert(notificationsSent)
