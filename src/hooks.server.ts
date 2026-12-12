@@ -29,7 +29,7 @@ export const init: ServerInit = () => {
 };
 
 /** Seiten, die ohne Anmeldung erreichbar sind. */
-const PUBLIC_PATHS = ['/login', '/registrieren', '/auth/', '/api/health'];
+const PUBLIC_PATHS = ['/login', '/registrieren', '/auth/', '/api/health', '/api/push/empfangen'];
 
 export const handle: Handle = async ({ event, resolve }) => {
 	event.locals.theme = event.cookies.get('theme') === 'light' ? 'light' : 'dark';

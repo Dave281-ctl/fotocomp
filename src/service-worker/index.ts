@@ -10,13 +10,23 @@ sw.addEventListener('activate', (event) => event.waitUntil(sw.clients.claim()));
 sw.addEventListener('push', (event) => {
 	const data = event.data?.json() ?? {};
 	event.waitUntil(
-		sw.registration.showNotification(data.title ?? 'Fotocomp', {
-			body: data.body ?? '',
-			icon: '/icons/icon-192.png',
-			badge: '/icons/badge-96.png',
-			tag: data.tag,
-			data: { url: data.url ?? '/' }
-		})
+		(async () => {
+			await sw.registration.showNotification(data.title ?? 'Fotocomp', {
+				body: data.body ?? '',
+				icon: '/icons/icon-192.png',
+				badge: '/icons/badge-96.png',
+				tag: data.tag,
+				data: { url: data.url ?? '/' }
+			});
+			// Empfang bestätigen (Push-Protokoll). Klappt das nicht, ist die Mitteilung trotzdem da.
+			if (typeof data.receipt === 'string') {
+				await fetch('/api/push/empfangen', {
+					method: 'POST',
+					headers: { 'content-type': 'application/json' },
+					body: JSON.stringify({ receipt: data.receipt })
+				}).catch(() => {});
+			}
+		})()
 	);
 });
 

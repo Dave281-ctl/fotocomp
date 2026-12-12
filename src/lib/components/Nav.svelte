@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { page } from '$app/state';
+	import { goto } from '$app/navigation';
+	import { navigating, page } from '$app/state';
 	import { House, Images, Layers, MessageCircle, Shield, UserRound } from '@lucide/svelte';
 	import { live } from '#lib/chat-live.svelte.ts';
 	import Avatar from './Avatar.svelte';
@@ -37,8 +38,43 @@
 			: [])
 	]);
 
-	const isActive = (href: string) =>
-		href === '/' ? page.url.pathname === '/' : page.url.pathname.startsWith(href);
+	// Beim Wechseln gilt schon das Ziel: Die Markierung springt sofort, nicht erst nach dem Laden
+	const path = $derived(navigating.to?.url.pathname ?? page.url.pathname);
+	const isActive = (href: string) => (href === '/' ? path === '/' : path.startsWith(href));
+
+	/**
+	 * Handy: Antippen selbst erkennen. Rollt die Seite nach dem Scrollen noch aus, stoppt iOS
+	 * beim ersten Tipp nur das Rollen und schickt keinen Klick – dann musste man zweimal tippen.
+	 */
+	function tap(node: HTMLAnchorElement) {
+		let start: { x: number; y: number; at: number } | null = null;
+		const down = (e: TouchEvent) => {
+			const t = e.touches[0];
+			start = e.touches.length === 1 ? { x: t.clientX, y: t.clientY, at: Date.now() } : null;
+		};
+		const up = (e: TouchEvent) => {
+			const t = e.changedTouches[0];
+			if (!start || !t) return;
+			const moved = Math.hypot(t.clientX - start.x, t.clientY - start.y);
+			const quick = Date.now() - start.at < 600;
+			start = null;
+			if (moved > 10 || !quick) return;
+			// Kein zusätzlicher Klick danach – wir wechseln selbst
+			if (e.cancelable) e.preventDefault();
+			void goto(node.getAttribute('href') ?? '/');
+		};
+		const cancel = () => (start = null);
+		node.addEventListener('touchstart', down, { passive: true });
+		node.addEventListener('touchend', up);
+		node.addEventListener('touchcancel', cancel);
+		return {
+			destroy() {
+				node.removeEventListener('touchstart', down);
+				node.removeEventListener('touchend', up);
+				node.removeEventListener('touchcancel', cancel);
+			}
+		};
+	}
 	const activeItem = (item: { href: string }) => isActive(item.href);
 
 	/**
@@ -55,6 +91,7 @@
 		{#each items as item (item.href)}
 			<a
 				href={item.href}
+				use:tap
 				class:active={activeItem(item)}
 				aria-current={activeItem(item) ? 'page' : undefined}
 				class:desktop-only={'desktopOnly' in item}
@@ -115,6 +152,9 @@
 	nav {
 		display: flex;
 		gap: 4px;
+		/* Kein Warten auf einen möglichen Doppeltipp zum Zoomen */
+		touch-action: manipulation;
+		-webkit-tap-highlight-color: transparent;
 	}
 
 	nav a {
@@ -129,9 +169,15 @@
 		transition: color 0.15s;
 	}
 
-	nav a:hover,
 	nav a.active {
 		color: var(--text);
+	}
+
+	/* Nur mit Maus: am Handy bliebe der Effekt nach dem Antippen hängen («weisses Symbol») */
+	@media (hover: hover) {
+		nav a:hover {
+			color: var(--text);
+		}
 	}
 
 	nav a.active {

@@ -24,12 +24,13 @@ import {
 	urgentReason,
 	type ChatKind
 } from '../chat-rules.ts';
-import { isQuietHour } from '../notify.ts';
-import { isThemeOpen, zurichParts } from '../schedule.ts';
+import { quietLabel, resolveQuiet } from '../notify.ts';
+import { isThemeOpen } from '../schedule.ts';
 import type { ChatMessage, ChatSummary } from '../types.ts';
 import { isViewing, publish } from './chat-live.ts';
 import { db } from './db.ts';
-import { sendPush } from './push.ts';
+import { holdChat, quietNow } from './held.ts';
+import { logSkipped, sendPush, usersWithPush } from './push.ts';
 import {
 	chatMembers,
 	chatFavorites,
@@ -137,7 +138,13 @@ export async function requireChat(id: number, user: User) {
 
 /** Wer gehört dazu? (für @-Erwähnungen und Benachrichtigungen) */
 export async function chatPeople(chat: Chat) {
-	const cols = { id: users.id, name: users.name, role: users.role, chatNotify: users.chatNotify };
+	const cols = {
+		id: users.id,
+		name: users.name,
+		role: users.role,
+		chatNotify: users.chatNotify,
+		quiet: users.quiet
+	};
 	if (chat.kind === 'help') {
 		return db.select(cols).from(users).where(eq(users.disabled, false)).orderBy(users.name);
 	}
@@ -267,7 +274,7 @@ export async function listChats(user: User): Promise<ChatSummary[]> {
 }
 
 /** Ungelesene Nachrichten anderer pro Chat, dazu ob man darin erwähnt wurde. */
-async function unreadCounts(user: User, chatIds: number[]) {
+export async function unreadCounts(user: User, chatIds: number[]) {
 	if (chatIds.length === 0) return new Map<number, { count: number; mentioned: boolean }>();
 	const rows = await db
 		.select({
@@ -520,24 +527,42 @@ async function notify(
 				.from(messages)
 				.where(eq(messages.id, replyToId))
 		: [];
-	const quiet = isQuietHour(zurichParts(new Date()).hour);
+	const t = new Date();
 	const header = await chatHeader(chat, author);
+	const title = chat.kind === 'direct' ? author.name : header.title;
+	// Nur Personen mit Push: die anderen bekommen ohnehin nichts (sonst nur Rauschen im Protokoll)
+	const withPush = await usersWithPush(people.map((p) => p.id));
+	const skip = (userId: number, why: string) => logSkipped(userId, 'chat', `Chat: ${title}`, why);
 	for (const p of people) {
-		if (p.id === author.id || isViewing(p.id, chat.id)) continue;
+		if (p.id === author.id || !withPush.has(p.id)) continue;
+		if (isViewing(p.id, chat.id)) {
+			await skip(p.id, 'Chat war gerade offen');
+			continue;
+		}
+		const muted = await isMuted(p.id, chat.id);
 		const reason = pushReason({
 			kind: chat.kind,
 			prefs: resolveChatNotify(p.chatNotify),
 			mentioned: message.mentions.some((m) => m.id === p.id),
 			repliedTo: replied?.authorId === p.id,
 			isAdmin: p.role === 'admin',
-			muted: await isMuted(p.id, chat.id)
+			muted
 		});
-		if (!reason || (quiet && !urgentReason(reason))) continue;
+		if (!reason) {
+			await skip(p.id, muted ? 'Chat stummgeschaltet' : 'in den Einstellungen aus');
+			continue;
+		}
+		// «Nicht stören»: Chat vormerken, kommt danach gesammelt (Dringendes je nach Einstellung)
+		const quiet = resolveQuiet(p.quiet);
+		if (quietNow(quiet, t) && !(quiet.urgent && urgentReason(reason))) {
+			await holdChat(p.id, chat.id);
+			await skip(p.id, `Nicht stören (${quietLabel(quiet)}), kommt danach`);
+			continue;
+		}
 
 		const unread = (await unreadCounts({ id: p.id } as User, [chat.id])).get(chat.id)?.count ?? 1;
 		const first = author.name.split(' ')[0];
 		const text = chatExcerpt(message.body, 140);
-		const title = chat.kind === 'direct' ? author.name : header.title;
 		const lead =
 			reason === 'mention'
 				? `${first} hat dich erwähnt: `
@@ -551,8 +576,9 @@ async function notify(
 			body: `${lead}${text}`,
 			url: `/chat/${chat.id}`,
 			// Pro Chat ersetzt die neue Mitteilung die alte
-			tag: `chat-${chat.id}`
-		}).catch(() => {});
+			tag: `chat-${chat.id}`,
+			kind: 'chat'
+		}).catch((e) => console.error('Push:', e));
 	}
 }
 

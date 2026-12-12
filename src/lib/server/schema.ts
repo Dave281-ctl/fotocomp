@@ -15,7 +15,8 @@ import {
 	uniqueIndex
 } from 'drizzle-orm/pg-core';
 import type { ChatKind, ChatNotifyPrefs } from '../chat-rules.ts';
-import type { NotifyPrefs } from '../notify.ts';
+import type { MailEvent } from '../mail-texts.ts';
+import type { NotifyPrefs, QuietPrefs } from '../notify.ts';
 import type { Rhythm } from '../schedule.ts';
 import type { PhotoExif } from '../types.ts';
 
@@ -51,6 +52,8 @@ export const users = pgTable('users', {
 	chatNotify: jsonb('chat_notify').$type<Partial<ChatNotifyPrefs>>(),
 	/** Wann «Heute» zuletzt angesehen wurde – Neuigkeiten danach gelten als neu. */
 	newsSeenAt: timestamp('news_seen_at', { withTimezone: true }),
+	/** «Nicht stören»: eigene Ruhezeit; leer = Standard 22–7 Uhr (siehe notify.ts). */
+	quiet: jsonb('quiet').$type<Partial<QuietPrefs>>(),
 	/** Zuletzt gesehene «Was ist neu»-Mitteilung, z.B. «0.11.0» (siehe neuigkeiten.ts). */
 	seenRelease: text('seen_release'),
 	/** Gesetzt, sobald die Einführung abgeschlossen ist. */
@@ -293,8 +296,41 @@ export const pushSubscriptions = pgTable('push_subscriptions', {
 	auth: text('auth').notNull(),
 	/** z.B. «iPhone» oder «Android», nur zur Anzeige */
 	device: text('device'),
-	createdAt: createdAt()
+	createdAt: createdAt(),
+	/** Zuletzt an Apple/Google übergeben bzw. auf dem Gerät angekommen (Push-Protokoll). */
+	lastSentAt: timestamp('last_sent_at', { withTimezone: true }),
+	lastReceivedAt: timestamp('last_received_at', { withTimezone: true })
 });
+
+/**
+ * Push-Protokoll für die Fehlersuche (Admin → Push): jeder Versuch pro Gerät, auch was
+ * bewusst nicht verschickt wurde (mit Grund). Einträge verschwinden nach 30 Tagen.
+ */
+export const pushLog = pgTable(
+	'push_log',
+	{
+		id: serial('id').primaryKey(),
+		userId: integer('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		subscriptionId: integer('subscription_id').references(() => pushSubscriptions.id, {
+			onDelete: 'set null'
+		}),
+		/** Gerätename zum Zeitpunkt des Versands (bleibt, auch wenn das Gerät entfernt wird) */
+		device: text('device'),
+		kind: text('kind', { enum: ['thema', 'chat', 'einladung', 'test', 'sammlung'] }).notNull(),
+		title: text('title').notNull(),
+		/** sent = übergeben, failed = abgelehnt, expired = Gerät ungültig (entfernt), skipped = bewusst nicht */
+		status: text('status', { enum: ['sent', 'failed', 'expired', 'skipped'] }).notNull(),
+		/** Fehlercode oder Grund fürs Auslassen (z.B. «Nicht stören») */
+		detail: text('detail'),
+		/** Zufällige Kennung: Damit meldet das Gerät den Empfang (ohne Anmeldung) */
+		receipt: text('receipt').unique(),
+		receivedAt: timestamp('received_at', { withTimezone: true }),
+		createdAt: createdAt()
+	},
+	(t) => [index('push_log_created').on(t.createdAt), index('push_log_user').on(t.userId)]
+);
 
 /**
  * Wie oft eine Neuigkeit auf «Heute» schon gezeigt wurde. Nach zwei Besuchen
@@ -478,3 +514,25 @@ export type Message = typeof messages.$inferSelect;
 export type User = typeof users.$inferSelect;
 export type Theme = typeof themes.$inferSelect;
 export type Photo = typeof photos.$inferSelect;
+
+/**
+ * Während «Nicht stören» zurückgehalten: kommt am Ende der Ruhezeit gesammelt
+ * (eine Push-Mitteilung bzw. eine Mail). Chat: pro Chat ein Eintrag, gezählt wird
+ * beim Versand, was dann noch ungelesen ist.
+ */
+export const heldNotifications = pgTable(
+	'held_notifications',
+	{
+		id: serial('id').primaryKey(),
+		userId: integer('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		channel: text('channel', { enum: ['push', 'mail'] }).notNull(),
+		/** Themen-Ereignis, wie es sonst verschickt worden wäre */
+		event: jsonb('event').$type<MailEvent>(),
+		path: text('path'),
+		chatId: integer('chat_id').references(() => chats.id, { onDelete: 'cascade' }),
+		createdAt: createdAt()
+	},
+	(t) => [index('held_user').on(t.userId)]
+);

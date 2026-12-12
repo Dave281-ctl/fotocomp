@@ -3,11 +3,18 @@
  * ersten Gebrauch selbst und speichert sie in der Datenbank – nichts einzurichten.
  * Der Inhalt ist verschlüsselt; Apple, Google & Co. leiten ihn nur weiter.
  */
-import { and, eq, inArray } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
+import { and, eq, inArray, isNull, lt } from 'drizzle-orm';
 import webpush from 'web-push';
 import { config } from './config.ts';
 import { db } from './db.ts';
-import { pushSubscriptions, settings } from './schema.ts';
+import { pushLog, pushSubscriptions, settings } from './schema.ts';
+
+/** Art der Mitteilung fürs Protokoll */
+export type PushKind = 'thema' | 'chat' | 'einladung' | 'test' | 'sammlung';
+
+/** So lange bleiben Einträge im Push-Protokoll */
+const LOG_DAYS = 30;
 
 export interface PushMessage {
 	title: string;
@@ -16,6 +23,8 @@ export interface PushMessage {
 	url: string;
 	/** Gleiche Tags ersetzen sich (z.B. mehrere Erinnerungen) */
 	tag?: string;
+	/** Fürs Protokoll */
+	kind: PushKind;
 }
 
 const VAPID_KEY = 'vapid';
@@ -79,16 +88,39 @@ export async function usersWithPush(userIds: number[]) {
 	return new Set(rows.map((r) => r.userId));
 }
 
-/** Schickt eine Mitteilung an alle Geräte einer Person. Liefert die Anzahl erreichter Geräte. */
+/**
+ * Schickt eine Mitteilung an alle Geräte einer Person und hält jeden Versuch im
+ * Protokoll fest. Jede Mitteilung trägt eine Kennung, mit der das Gerät den Empfang
+ * meldet (siehe service-worker). Liefert die Anzahl erreichter Geräte.
+ */
 export async function sendPush(userId: number, message: PushMessage) {
 	const keys = await getVapid();
 	const subs = await db
 		.select()
 		.from(pushSubscriptions)
 		.where(eq(pushSubscriptions.userId, userId));
-	const payload = JSON.stringify({ ...message, url: `${config.origin}${message.url}` });
+	if (subs.length === 0) {
+		await logSkipped(userId, message.kind, message.title, 'kein Gerät angemeldet');
+		return 0;
+	}
+	const { kind, ...content } = message;
 	let reached = 0;
 	for (const sub of subs) {
+		const receipt = randomUUID();
+		// Zuerst eintragen: Die Empfangsbestätigung kann sehr schnell zurückkommen
+		const [entry] = await db
+			.insert(pushLog)
+			.values({
+				userId,
+				subscriptionId: sub.id,
+				device: sub.device,
+				kind,
+				title: message.title,
+				status: 'sent',
+				receipt
+			})
+			.returning({ id: pushLog.id });
+		const payload = JSON.stringify({ ...content, url: `${config.origin}${message.url}`, receipt });
 		try {
 			await webpush.sendNotification(
 				{ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
@@ -100,10 +132,24 @@ export async function sendPush(userId: number, message: PushMessage) {
 				}
 			);
 			reached++;
+			await db
+				.update(pushSubscriptions)
+				.set({ lastSentAt: new Date() })
+				.where(eq(pushSubscriptions.id, sub.id));
 		} catch (e) {
 			const status = (e as { statusCode?: number }).statusCode;
 			// Gerät hat Push widerrufen oder die App gelöscht
-			if (status === 404 || status === 410) {
+			const expired = status === 404 || status === 410;
+			await db
+				.update(pushLog)
+				.set({
+					status: expired ? 'expired' : 'failed',
+					detail: expired
+						? `Gerät ungültig (${status}), entfernt`
+						: String(status ?? (e as Error).message ?? e).slice(0, 200)
+				})
+				.where(eq(pushLog.id, entry.id));
+			if (expired) {
 				await db.delete(pushSubscriptions).where(eq(pushSubscriptions.id, sub.id));
 			} else {
 				console.error(`Push an ${sub.device ?? 'Gerät'} fehlgeschlagen:`, status ?? e);
@@ -111,4 +157,36 @@ export async function sendPush(userId: number, message: PushMessage) {
 		}
 	}
 	return reached;
+}
+
+/** Bewusst nicht verschickt (z.B. «Nicht stören», Chat stumm): nur fürs Protokoll. */
+export async function logSkipped(userId: number, kind: PushKind, title: string, reason: string) {
+	await db
+		.insert(pushLog)
+		.values({ userId, kind, title, status: 'skipped', detail: reason })
+		.catch((e) => console.error('Push-Protokoll:', e));
+}
+
+/** Das Gerät meldet: Mitteilung angekommen. Liefert false bei unbekannter Kennung. */
+export async function markReceived(receipt: string, at = new Date()) {
+	const [entry] = await db
+		.update(pushLog)
+		.set({ receivedAt: at })
+		.where(and(eq(pushLog.receipt, receipt), isNull(pushLog.receivedAt)))
+		.returning({ subscriptionId: pushLog.subscriptionId });
+	if (!entry) return false;
+	if (entry.subscriptionId) {
+		await db
+			.update(pushSubscriptions)
+			.set({ lastReceivedAt: at })
+			.where(eq(pushSubscriptions.id, entry.subscriptionId));
+	}
+	return true;
+}
+
+/** Protokolleinträge älter als 30 Tage löschen. */
+export async function purgePushLog(t = new Date()) {
+	await db
+		.delete(pushLog)
+		.where(lt(pushLog.createdAt, new Date(t.getTime() - LOG_DAYS * 24 * 60 * 60 * 1000)));
 }

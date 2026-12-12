@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	eventSection,
 	excerpt,
+	heldPushText,
 	mailSubject,
 	motivation,
 	notifyKind,
@@ -130,6 +131,18 @@ describe('Push', () => {
 			{ kind: 'feedbackNew', theme: 'Holz', author: 'Sofia', excerpt: 'Schönes Licht!' }
 		]);
 		expect(mixed.body).toBe('«Holz»: 2 Fotos warten auf deine Sterne.\nSofia: «Schönes Licht!»');
+	});
+	it('Sammel-Mitteilung nach «Nicht stören»: Ereignisse und Chat', () => {
+		const result = { kind: 'result', theme: 'Holz', day: '2026-11-22' } as const;
+		expect(heldPushText([result], 3)).toEqual({
+			title: 'Holz: Das Resultat ist da',
+			body: '«Holz»: Das Resultat ist da – wer hat gewonnen?\n3 neue Chatnachrichten'
+		});
+		expect(heldPushText([], 1)).toEqual({
+			title: 'Während «Nicht stören»',
+			body: '1 neue Chatnachricht'
+		});
+		expect(heldPushText([], 0)).toBeNull();
 	});
 	it('ordnet Ereignisse den Einstellungen zu', () => {
 		expect(notifyKind({ kind: 'weeklyResult', theme: 'Holz' })).toBe('result');

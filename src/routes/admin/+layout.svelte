@@ -10,6 +10,7 @@
 		{ href: '/admin/benutzer', label: 'Benutzer' },
 		{ href: '/admin/fotos', label: 'Fotos' },
 		{ href: '/admin/themen', label: 'Themen' },
+		{ href: '/admin/push', label: 'Push' },
 		{ href: '/admin/einstellungen', label: 'Einstellungen' }
 	];
 </script>
