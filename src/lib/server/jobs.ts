@@ -48,7 +48,7 @@ import { getWinners } from './gallery.ts';
 import { pushInvitations } from './invitations.ts';
 import { sendMail } from './mail.ts';
 import { findPhoto } from './photos.ts';
-import { sendPush, usersWithPush } from './push.ts';
+import { logSkipped, purgePushLog, sendPush, usersWithPush } from './push.ts';
 import {
 	feedback,
 	feedbackRounds,
@@ -85,7 +85,9 @@ export function startJobs() {
 	setTimeout(run, 10_000).unref();
 	// Abgelaufene Chatnachrichten endgültig löschen
 	const purge = () =>
-		Promise.all([purgeExpired(), purgeNewsViews()]).catch((e) => console.error('Aufräumen:', e));
+		Promise.all([purgeExpired(), purgeNewsViews(), purgePushLog()]).catch((e) =>
+			console.error('Aufräumen:', e)
+		);
 	purgeTimer = setInterval(purge, 10 * 60 * 1000);
 	setTimeout(purge, 20_000).unref();
 }
@@ -481,6 +483,20 @@ export async function runNotifications(t: Date) {
 		const wants = (e: ThemeEvent, channel: 'mail' | 'push') =>
 			person.prefs[notifyKind(e.event)][channel];
 
+		// ---- Protokoll: was bewusst nicht per Push kommt (pro Ereignis einmal)
+		if (withPush.has(userId)) {
+			for (const e of person.items) {
+				const why = !wants(e, 'push')
+					? { key: 'pushoff', text: 'in den Einstellungen aus' }
+					: quiet
+						? { key: 'pushquiet', text: 'Nachtruhe (22–7 Uhr)' }
+						: null;
+				if (!why || !(await claim(`${why.key}:${e.key}:${userId}`, t))) continue;
+				const { title } = pushText(personal([e], userId).map((i) => i.event));
+				await logSkipped(userId, 'thema', title, why.text);
+			}
+		}
+
 		// ---- Push: sofort (ausser nachts), eine Mitteilung pro Durchlauf
 		if (withPush.has(userId) && !quiet) {
 			const fresh: ThemeEvent[] = [];
@@ -493,7 +509,9 @@ export async function runNotifications(t: Date) {
 					items.push(...(await uploadEvent(userId, t)));
 				}
 				const { title, body } = pushText(items.map((i) => i.event));
-				await sendPush(userId, { title, body, url: items[0].path, tag: 'fotocomp' }).catch((e) =>
+				// Pro Thema eine eigene Kennung: Mitteilungen anderer Themen ersetzen sich nicht
+				const tag = `thema-${[...new Set(fresh.map((e) => e.themeId))].sort((a, b) => a - b).join('-')}`;
+				await sendPush(userId, { title, body, url: items[0].path, tag, kind: 'thema' }).catch((e) =>
 					console.error('Push:', e)
 				);
 			}

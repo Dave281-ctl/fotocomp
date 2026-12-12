@@ -32,7 +32,8 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 				title: 'Fotocomp',
 				body: 'So sehen deine Mitteilungen aus. Alles bereit! 📸',
 				url: '/profil/mitteilungen',
-				tag: 'test'
+				tag: 'test',
+				kind: 'test'
 			});
 			return json({ reached });
 		}

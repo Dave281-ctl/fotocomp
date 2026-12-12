@@ -293,8 +293,41 @@ export const pushSubscriptions = pgTable('push_subscriptions', {
 	auth: text('auth').notNull(),
 	/** z.B. «iPhone» oder «Android», nur zur Anzeige */
 	device: text('device'),
-	createdAt: createdAt()
+	createdAt: createdAt(),
+	/** Zuletzt an Apple/Google übergeben bzw. auf dem Gerät angekommen (Push-Protokoll). */
+	lastSentAt: timestamp('last_sent_at', { withTimezone: true }),
+	lastReceivedAt: timestamp('last_received_at', { withTimezone: true })
 });
+
+/**
+ * Push-Protokoll für die Fehlersuche (Admin → Push): jeder Versuch pro Gerät, auch was
+ * bewusst nicht verschickt wurde (mit Grund). Einträge verschwinden nach 30 Tagen.
+ */
+export const pushLog = pgTable(
+	'push_log',
+	{
+		id: serial('id').primaryKey(),
+		userId: integer('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		subscriptionId: integer('subscription_id').references(() => pushSubscriptions.id, {
+			onDelete: 'set null'
+		}),
+		/** Gerätename zum Zeitpunkt des Versands (bleibt, auch wenn das Gerät entfernt wird) */
+		device: text('device'),
+		kind: text('kind', { enum: ['thema', 'chat', 'einladung', 'test'] }).notNull(),
+		title: text('title').notNull(),
+		/** sent = übergeben, failed = abgelehnt, expired = Gerät ungültig (entfernt), skipped = bewusst nicht */
+		status: text('status', { enum: ['sent', 'failed', 'expired', 'skipped'] }).notNull(),
+		/** Fehlercode oder Grund fürs Auslassen (z.B. «Nachtruhe») */
+		detail: text('detail'),
+		/** Zufällige Kennung: Damit meldet das Gerät den Empfang (ohne Anmeldung) */
+		receipt: text('receipt').unique(),
+		receivedAt: timestamp('received_at', { withTimezone: true }),
+		createdAt: createdAt()
+	},
+	(t) => [index('push_log_created').on(t.createdAt), index('push_log_user').on(t.userId)]
+);
 
 /**
  * Wie oft eine Neuigkeit auf «Heute» schon gezeigt wurde. Nach zwei Besuchen
