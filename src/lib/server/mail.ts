@@ -158,6 +158,6 @@ export function sendInviteMail(to: string, inviterName: string, url: string) {
 			'Fotocomp ist ein kleiner, privater Foto-Wettbewerb unter Freunden: Es gibt ein Thema, jeden Tag lädst du ein Foto dazu hoch. Am Abend bewerten alle die Fotos der anderen, am Morgen gibt es das Resultat – und wer möchte, bekommt freundschaftliches Feedback.'
 		],
 		button: { label: 'Einladung annehmen', url },
-		footer: 'Die Einladung ist 14 Tage gültig.'
+		footer: 'Die Einladung ist persönlich für dich: Sie gilt 14 Tage und nur für eine Person.'
 	});
 }

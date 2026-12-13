@@ -9,10 +9,17 @@
 <svelte:head><title>Anmelden · Fotocomp</title></svelte:head>
 
 {#if form?.error}
-	<AuthCard title="Link abgelaufen">
-		<p class="muted">Dieser Link ist abgelaufen oder wurde schon benutzt.</p>
-		<a class="btn primary block" href="/login">Neuen Link anfordern</a>
-	</AuthCard>
+	{#if form.message}
+		<AuthCard title="Einladung nicht mehr gültig">
+			<p class="muted">{form.message}</p>
+			<a class="btn block" href="/login">Zur Anmeldung</a>
+		</AuthCard>
+	{:else}
+		<AuthCard title="Link abgelaufen">
+			<p class="muted">Dieser Link ist abgelaufen oder wurde schon benutzt.</p>
+			<a class="btn primary block" href="/login">Neuen Link anfordern</a>
+		</AuthCard>
+	{/if}
 {:else}
 	<AuthCard title="Willkommen">
 		<form method="POST" class="stack">

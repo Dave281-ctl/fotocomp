@@ -6,6 +6,8 @@ import { db } from './db.ts';
 import { sendLoginMail } from './mail.ts';
 import { invitations, loginTokens, sessions, users, type User } from './schema.ts';
 import { UserError } from './errors.ts';
+import { getSettings } from './settings.ts';
+import { registrationOpen } from '../registration-rules.ts';
 
 const DAY = 24 * 60 * 60 * 1000;
 export const LOGIN_TOKEN_TTL = 15 * 60 * 1000;
@@ -14,6 +16,9 @@ export const SESSION_TTL = 30 * DAY;
 /** Spätestens nach einem Jahr ist eine neue Anmeldung nötig. */
 const SESSION_MAX_AGE = 365 * DAY;
 const MAX_CODE_ATTEMPTS = 5;
+
+export const INVITATION_GONE =
+	'Diese Einladung wurde inzwischen von jemand anderem benutzt, ist abgelaufen oder wurde zurückgezogen. Jede Einladung gilt nur für eine Person – bitte um eine neue.';
 
 export const SESSION_COOKIE = 'session';
 
@@ -129,6 +134,7 @@ export async function redeemCode(email: string, code: string): Promise<User | nu
 	return consume(row);
 }
 
+/** Wirft `UserError`, wenn die Einladung inzwischen nicht mehr gültig ist. */
 async function consume(row: LoginToken): Promise<User | null> {
 	// Atomar als benutzt markieren, damit ein Token nur einmal funktioniert.
 	const used = await db
@@ -160,10 +166,23 @@ async function consume(row: LoginToken): Promise<User | null> {
 			})
 			.returning();
 		if (row.invitationId) {
-			await tx
+			// Jede Einladung gilt nur für eine Person: Haben mehrere das Formular mit demselben Link
+			// ausgefüllt, bekommt nur die erste ein Konto (ausser die Registrierung ist ohnehin offen).
+			const claimed = await tx
 				.update(invitations)
 				.set({ acceptedBy: user.id, acceptedAt: new Date() })
-				.where(and(eq(invitations.id, row.invitationId), isNull(invitations.acceptedBy)));
+				.where(
+					and(
+						eq(invitations.id, row.invitationId),
+						isNull(invitations.acceptedBy),
+						gt(invitations.expiresAt, new Date())
+					)
+				)
+				.returning({ id: invitations.id });
+			const { registration } = await getSettings();
+			if (claimed.length === 0 && !registrationOpen(registration, total)) {
+				throw new UserError(INVITATION_GONE, 403); // Transaktion wird zurückgerollt
+			}
 		}
 		return user;
 	});

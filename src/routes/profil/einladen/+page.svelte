@@ -9,7 +9,7 @@
 	const canShare = typeof navigator !== 'undefined' && 'share' in navigator;
 
 	const message = $derived(
-		`${data.user?.name} lädt dich zu Fotocomp ein – unserem kleinen Foto-Wettbewerb unter Freunden. Jeden Tag ein Foto zum Thema, am Abend wird bewertet. Hier kannst du mitmachen:`
+		`${data.user?.name} lädt dich zu Fotocomp ein – unserem kleinen Foto-Wettbewerb unter Freunden. Jeden Tag ein Foto zum Thema, am Abend wird bewertet. Der Link ist persönlich für dich und funktioniert nur einmal:`
 	);
 
 	async function share(link: string) {
@@ -42,7 +42,8 @@
 		<BackLink href="/profil" label="Profil" />
 		<h1>Freunde einladen</h1>
 		<p class="muted">
-			Je mehr mitmachen, desto mehr Freude. Jede Einladung gilt 14 Tage und einmalig.
+			Je mehr mitmachen, desto mehr Freude. Jede Einladung ist persönlich: Sie gilt 14 Tage und nur
+			für eine Person.
 		</p>
 	</div>
 
@@ -58,6 +59,10 @@
 
 	<section class="stack">
 		<h2>Per Signal, WhatsApp, Matrix …</h2>
+		<p class="notice">
+			<strong>Ein Link – eine Person.</strong> Sobald sich jemand damit registriert, ist der Link verbraucht.
+			Schick ihn deshalb nicht in einen Gruppenchat, sondern erstelle für jede Person einen eigenen Link.
+		</p>
 		{#if form?.link}
 			<div class="card stack" style="--gap: 14px">
 				<code>{form.link}</code>
@@ -80,6 +85,9 @@
 						{copied ? 'Kopiert' : 'Link kopieren'}
 					</button>
 				</div>
+				<form method="POST" action="?/link" use:enhance>
+					<button class="btn ghost small">Neuen Link für eine weitere Person</button>
+				</form>
 				<p class="muted small">
 					«Teilen» öffnet auf dem Handy das Teilen-Menü – dort findest du Signal, Element (Matrix),
 					WhatsApp und weitere Apps.
@@ -97,7 +105,7 @@
 			<h2>Deine Einladungen</h2>
 			{#each data.invitations as invitation (invitation.id)}
 				<div class="row line">
-					<span>{invitation.email ?? 'Link'}</span>
+					<span>{invitation.email ?? 'Link (für eine Person)'}</span>
 					<span class="muted small">{status(invitation)}</span>
 					{#if !invitation.acceptedName}
 						<form method="POST" action="?/revoke" use:enhance>
