@@ -1,5 +1,6 @@
 import { fail, redirect } from '@sveltejs/kit';
-import { eq } from 'drizzle-orm';
+import { count, eq } from 'drizzle-orm';
+import { registrationOpen } from '#lib/registration-rules.ts';
 import {
 	isValidEmail,
 	normalizeEmail,
@@ -11,10 +12,14 @@ import {
 import { UserError } from '#lib/server/errors.ts';
 import { db } from '#lib/server/db.ts';
 import { users } from '#lib/server/schema.ts';
+import { getSettings } from '#lib/server/settings.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = ({ locals, url }) => {
+export const load: PageServerLoad = async ({ locals, url }) => {
 	if (locals.user) redirect(303, safeRedirect(url.searchParams.get('weiter')));
+	const [{ total }] = await db.select({ total: count() }).from(users);
+	const { registration } = await getSettings();
+	return { registrationOpen: registrationOpen(registration, total) };
 };
 
 export const actions: Actions = {
@@ -41,7 +46,13 @@ export const actions: Actions = {
 		const form = await request.formData();
 		const email = normalizeEmail(String(form.get('email') ?? ''));
 		const code = String(form.get('code') ?? '');
-		const user = await redeemCode(email, code);
+		let user;
+		try {
+			user = await redeemCode(email, code);
+		} catch (e) {
+			if (e instanceof UserError) return fail(e.status, { sent: true, email, error: e.message });
+			throw e;
+		}
 		if (!user) {
 			return fail(400, { sent: true, email, error: 'Der Code ist falsch oder abgelaufen.' });
 		}

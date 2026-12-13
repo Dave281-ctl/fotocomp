@@ -1,5 +1,6 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { count, eq } from 'drizzle-orm';
+import { registrationOpen, registrationView } from '#lib/registration-rules.ts';
 import { findInvitation, isValidEmail, normalizeEmail, sendLoginLink } from '#lib/server/auth.ts';
 import { UserError } from '#lib/server/errors.ts';
 import { db } from '#lib/server/db.ts';
@@ -7,20 +8,28 @@ import { users } from '#lib/server/schema.ts';
 import { getSettings } from '#lib/server/settings.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-/** Registrieren ist erlaubt, wenn sie offen ist, eine Einladung vorliegt oder es noch keine User gibt. */
+/** Einladung prüfen und schauen, ob man sich (auch ohne Einladung) registrieren darf. */
 async function registrationAccess(inviteToken: string | null) {
 	const invite = inviteToken ? await findInvitation(inviteToken) : null;
 	const [{ total }] = await db.select({ total: count() }).from(users);
 	const { registration } = await getSettings();
-	return { invite, allowed: !!invite || total === 0 || registration === 'open' };
+	const open = registrationOpen(registration, total);
+	return { invite, open, allowed: !!invite || open };
 }
 
 export const load: PageServerLoad = async ({ locals, url }) => {
-	if (locals.user) redirect(303, '/');
 	const token = url.searchParams.get('einladung');
-	const { invite, allowed } = await registrationAccess(token);
+	if (locals.user && !token) redirect(303, '/');
+	const { invite, open } = await registrationAccess(token);
+	const view = registrationView({
+		loggedIn: !!locals.user,
+		hasToken: !!token,
+		inviteValid: !!invite,
+		open
+	});
 	return {
-		allowed,
+		view,
+		open,
 		inviteToken: invite ? token : null,
 		inviterName: invite?.inviterName ?? null,
 		inviteEmail: invite?.invitation.email ?? null
@@ -42,7 +51,12 @@ export const actions: Actions = {
 		}
 
 		const { invite, allowed } = await registrationAccess(inviteToken);
-		if (!allowed) return fail(403, { name, email, error: 'Registrierung nur mit Einladung.' });
+		if (!allowed) {
+			const error = inviteToken
+				? 'Diese Einladung ist abgelaufen oder wurde schon benutzt. Bitte um eine neue.'
+				: 'Registrierung nur mit Einladung.';
+			return fail(403, { name, email, error });
+		}
 
 		const [existing] = await db.select().from(users).where(eq(users.email, email));
 		try {
